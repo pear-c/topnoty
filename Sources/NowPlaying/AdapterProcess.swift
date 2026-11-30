@@ -1,0 +1,142 @@
+import Foundation
+import os
+
+public struct AdapterPaths: Sendable, Equatable {
+    public let script: URL
+    public let framework: URL
+
+    public init(script: URL, framework: URL) {
+        self.script = script
+        self.framework = framework
+    }
+
+    func arguments(for command: [String]) -> [String] {
+        [script.path, framework.path] + command
+    }
+}
+
+public struct RetryPolicy: Sendable, Equatable {
+    public let delays: [Duration]
+
+    public static let standard = RetryPolicy(delays: [.seconds(2), .seconds(8), .seconds(30)])
+
+    public init(delays: [Duration]) {
+        self.delays = delays
+    }
+
+    /// 연속 실패 횟수(1부터)에 대한 재시도 대기. nil 이면 포기한다.
+    public func delay(afterFailures failures: Int) -> Duration? {
+        guard failures >= 1, failures <= delays.count else { return nil }
+        return delays[failures - 1]
+    }
+}
+
+public enum AdapterEvent: Sendable, Equatable {
+    case output(AdapterOutput)
+    case restarting(attempt: Int, delay: Duration)
+    case gaveUp
+}
+
+public struct AdapterSupervisor: Sendable {
+    public typealias Launch = @Sendable (_ onLine: @Sendable (String) -> Void) async -> Int32
+    public typealias Sleep = @Sendable (Duration) async throws -> Void
+
+    let launch: Launch
+    let policy: RetryPolicy
+    let sleep: Sleep
+
+    public init(
+        policy: RetryPolicy = .standard,
+        sleep: @escaping Sleep = { try await Task.sleep(for: $0) },
+        launch: @escaping Launch
+    ) {
+        self.policy = policy
+        self.sleep = sleep
+        self.launch = launch
+    }
+
+    public func events() -> AsyncStream<AdapterEvent> {
+        let (stream, continuation) = AsyncStream.makeStream(of: AdapterEvent.self)
+        let task = Task { await run(into: continuation) }
+        continuation.onTermination = { _ in task.cancel() }
+        return stream
+    }
+
+    private func run(into continuation: AsyncStream<AdapterEvent>.Continuation) async {
+        var failures = 0
+        while !Task.isCancelled {
+            let receivedData = OSAllocatedUnfairLock(initialState: false)
+            _ = await launch { line in
+                guard let output = try? AdapterLine.parse(line) else { return }
+                receivedData.withLock { $0 = true }
+                continuation.yield(.output(output))
+            }
+            if Task.isCancelled { break }
+            failures = receivedData.withLock { $0 } ? 1 : failures + 1
+            guard let delay = policy.delay(afterFailures: failures) else {
+                continuation.yield(.gaveUp)
+                break
+            }
+            continuation.yield(.restarting(attempt: failures, delay: delay))
+            do { try await sleep(delay) } catch { break }
+        }
+        continuation.finish()
+    }
+}
+
+public enum AdapterProcess {
+    static let perlPath = "/usr/bin/perl"
+
+    public static func supervisor(paths: AdapterPaths) -> AdapterSupervisor {
+        AdapterSupervisor { onLine in
+            await run(paths: paths, command: ["stream", "--no-diff", "--micros"], onLine: onLine)
+        }
+    }
+
+    /// `send` · `seek` 같은 일회성 명령. 성공하면 true.
+    public static func execute(paths: AdapterPaths, command: [String]) async -> Bool {
+        await run(paths: paths, command: command, onLine: { _ in }) == 0
+    }
+
+    static func run(
+        paths: AdapterPaths,
+        command: [String],
+        onLine: @Sendable (String) -> Void
+    ) async -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: perlPath)
+        process.arguments = paths.arguments(for: command)
+        let stdout = Pipe()
+        process.standardOutput = stdout
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        let (statuses, statusContinuation) = AsyncStream.makeStream(of: Int32.self)
+        process.terminationHandler = { finished in
+            statusContinuation.yield(finished.terminationStatus)
+            statusContinuation.finish()
+        }
+        let handle = ProcessHandle(process)
+        return await withTaskCancellationHandler {
+            do { try process.run() } catch { return -1 }
+            do {
+                for try await line in stdout.fileHandleForReading.bytes.lines { onLine(line) }
+            } catch {
+                handle.terminate()
+            }
+            for await status in statuses { return status }
+            return -1
+        } onCancel: {
+            handle.terminate()
+        }
+    }
+}
+
+private final class ProcessHandle: @unchecked Sendable {
+    private let process: Process
+
+    init(_ process: Process) { self.process = process }
+
+    func terminate() {
+        if process.isRunning { process.terminate() }
+    }
+}
