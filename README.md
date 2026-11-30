@@ -19,6 +19,7 @@ macOS 14 이상 · Apple Silicon / Intel 둘 다 됩니다.
    ```
 
    번들 안의 `topnoty-hook` 이 격리 상태면 Claude Code 가 hook 을 부를 때마다 macOS 가 차단하고 경고 창을 띄웁니다.
+   격리 속성이 남아 있으면 설정 창이 설치를 막고 같은 명령을 알려 줍니다.
 4. 앱을 엽니다.
 
 대안으로 앱을 열었을 때 뜨는 경고를 닫고 **시스템 설정 → 개인정보 보호 및 보안** 아래쪽 보안 항목의 **그래도 열기** 를 눌러도 됩니다. 암호나 Touch ID 로 확인합니다.
@@ -52,7 +53,7 @@ scripts/bundle.sh 0.1.0   # .build/TopNoty.app, .build/TopNoty-0.1.0.zip
 2. 앱을 종료하고 `/Applications/TopNoty.app` 을 휴지통으로 옮깁니다.
 3. `~/Library/Application Support/TopNoty` 폴더를 지웁니다.
 
-설정이 꼬였다면 `~/.claude/` 에 남은 `settings.json.topnoty-backup-<날짜-시각>` 사본으로 복원할 수 있습니다. hook 을 설치할 때마다 고치기 전 상태가 이 이름으로 저장됩니다.
+설정이 꼬였다면 `~/.claude/` 에 남은 `settings.json.topnoty-backup-<날짜-시각>` 사본으로 복원할 수 있습니다. hook 을 설치하거나 제거해 설정이 바뀔 때마다 고치기 전 상태가 이 이름으로 저장되고, 설정 창이 사본 경로를 알려 줍니다.
 
 ## 알려진 한계
 
