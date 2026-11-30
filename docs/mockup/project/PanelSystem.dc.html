@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>시스템 모듈</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1340px; height: 600px; box-sizing: border-box; padding: 40px; background: #3A4656; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif; display: flex; gap: 40px">
+
+<div style="width: 660px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 700">패널 · 시스템</span>
+<span style="font-size: 11px; color: #D5D9DF">580 × 168 · 펼쳐 있을 때 1초마다 갱신, 그래프는 최근 28초</span>
+</div>
+
+<div style="width: 580px; height: 168px; box-sizing: border-box; background: #000000; color: #FFFFFF; display: flex; gap: 8px">
+
+<div style="width: 139px; height: 168px; box-sizing: border-box; padding: 12px; border-radius: 14px; background: #1C1C1E; box-shadow: {{ cpu.ring }}; display: flex; flex-direction: column; gap: 6px">
+<div style="height: 20px; display: flex; align-items: center; gap: 6px">
+<span style="width: 20px; height: 20px; border-radius: 6px; background: #2C2C2E; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="1.5"></rect><path d="M6.5 1.5v2M9.5 1.5v2M6.5 12.5v2M9.5 12.5v2M1.5 6.5h2M1.5 9.5h2M12.5 6.5h2M12.5 9.5h2"></path></svg>
+</span>
+<span style="flex: 1; font-size: 11px; font-weight: 600; color: #8E8E93">CPU</span>
+<sc-if value="{{ cpu.over }}" hint-placeholder-val="{{ false }}">
+<span style="height: 16px; padding: 0 6px; border-radius: 8px; background: {{ accent }}; color: #111111; font-size: 10px; font-weight: 700; line-height: 16px">높음</span>
+</sc-if>
+</div>
+<span style="height: 28px; font-size: 24px; font-weight: 700; line-height: 28px; font-variant-numeric: tabular-nums">{{ cpu.value }}</span>
+<span style="font-size: 11px; color: #A1A1A6; white-space: nowrap; font-variant-numeric: tabular-nums">{{ cpu.sub }}</span>
+<div style="flex: 1; display: flex; align-items: flex-end; gap: 1px" aria-hidden="true">
+<sc-for list="{{ cpu.bars }}" as="b" hint-placeholder-count="28">
+<span style="width: 3px; height: {{ b.h }}; border-radius: 1.5px; background: {{ accent }}; opacity: {{ b.o }}"></span>
+</sc-for>
+</div>
+</div>
+
+<div style="width: 139px; height: 168px; box-sizing: border-box; padding: 12px; border-radius: 14px; background: #1C1C1E; box-shadow: {{ mem.ring }}; display: flex; flex-direction: column; gap: 6px">
+<div style="height: 20px; display: flex; align-items: center; gap: 6px">
+<span style="width: 20px; height: 20px; border-radius: 6px; background: #2C2C2E; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="4.5" width="13" height="6" rx="1"></rect><path d="M4 10.5v2M6.7 10.5v2M9.3 10.5v2M12 10.5v2M5 7.5h6"></path></svg>
+</span>
+<span style="flex: 1; font-size: 11px; font-weight: 600; color: #8E8E93">메모리</span>
+<sc-if value="{{ mem.over }}" hint-placeholder-val="{{ false }}">
+<span style="height: 16px; padding: 0 6px; border-radius: 8px; background: {{ accent }}; color: #111111; font-size: 10px; font-weight: 700; line-height: 16px">경고</span>
+</sc-if>
+</div>
+<span style="height: 28px; font-size: 24px; font-weight: 700; line-height: 28px; font-variant-numeric: tabular-nums">{{ mem.value }}</span>
+<span style="font-size: 11px; color: #A1A1A6; white-space: nowrap; font-variant-numeric: tabular-nums">{{ mem.sub }}</span>
+<div style="flex: 1; display: flex; align-items: flex-end; gap: 1px" aria-hidden="true">
+<sc-for list="{{ mem.bars }}" as="b" hint-placeholder-count="28">
+<span style="width: 3px; height: {{ b.h }}; border-radius: 1.5px; background: {{ accent }}; opacity: {{ b.o }}"></span>
+</sc-for>
+</div>
+</div>
+
+<div style="width: 139px; height: 168px; box-sizing: border-box; padding: 12px; border-radius: 14px; background: #1C1C1E; box-shadow: {{ bat.ring }}; display: flex; flex-direction: column; gap: 6px">
+<div style="height: 20px; display: flex; align-items: center; gap: 6px">
+<span style="width: 20px; height: 20px; border-radius: 6px; background: #2C2C2E; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="4.5" width="11" height="7" rx="1.5"></rect><path d="M14.5 7v2"></path><path d="M3.5 6.5v3" stroke-width="2"></path></svg>
+</span>
+<span style="flex: 1; font-size: 11px; font-weight: 600; color: #8E8E93">배터리</span>
+<sc-if value="{{ bat.over }}" hint-placeholder-val="{{ false }}">
+<span style="height: 16px; padding: 0 6px; border-radius: 8px; background: {{ accent }}; color: #111111; font-size: 10px; font-weight: 700; line-height: 16px">낮음</span>
+</sc-if>
+</div>
+<sc-if value="{{ bat.present }}" hint-placeholder-val="{{ true }}">
+<span style="height: 28px; font-size: 24px; font-weight: 700; line-height: 28px; font-variant-numeric: tabular-nums">{{ bat.value }}</span>
+<span style="font-size: 11px; color: #A1A1A6; white-space: nowrap; font-variant-numeric: tabular-nums">{{ bat.sub }}</span>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px">
+<div style="height: 4px; border-radius: 2px; background: #2C2C2E">
+<div style="width: {{ bat.fill }}; height: 4px; border-radius: 2px; background: {{ accent }}"></div>
+</div>
+<span style="font-size: 11px; color: #8E8E93">{{ bat.source }}</span>
+</div>
+</sc-if>
+<sc-if value="{{ bat.absent }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 2px">
+<span style="font-size: 13px; font-weight: 600">배터리 없음</span>
+<span style="font-size: 11px; color: #A1A1A6">전원 어댑터 사용</span>
+</div>
+</sc-if>
+</div>
+
+<div style="width: 139px; height: 168px; box-sizing: border-box; padding: 12px; border-radius: 14px; background: #1C1C1E; display: flex; flex-direction: column; gap: 6px">
+<div style="height: 20px; display: flex; align-items: center; gap: 6px">
+<span style="width: 20px; height: 20px; border-radius: 6px; background: #2C2C2E; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13V3M2.5 5.5L5 3l2.5 2.5"></path><path d="M11 3v10M8.5 10.5L11 13l2.5-2.5"></path></svg>
+</span>
+<span style="flex: 1; font-size: 11px; font-weight: 600; color: #8E8E93">네트워크</span>
+</div>
+<div style="height: 34px; display: flex; flex-direction: column; justify-content: center; gap: 2px; font-variant-numeric: tabular-nums">
+<span style="font-size: 14px; font-weight: 700; white-space: nowrap">↓ {{ net.down }}</span>
+<span style="font-size: 12px; font-weight: 600; color: #A1A1A6; white-space: nowrap">↑ {{ net.up }}</span>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px" aria-hidden="true">
+<div style="flex: 1; display: flex; align-items: flex-end; gap: 1px">
+<sc-for list="{{ net.downBars }}" as="b" hint-placeholder-count="28">
+<span style="width: 3px; height: {{ b.h }}; border-radius: 1.5px; background: {{ accent }}; opacity: {{ b.o }}"></span>
+</sc-for>
+</div>
+<div style="flex: 1; display: flex; align-items: flex-start; gap: 1px">
+<sc-for list="{{ net.upBars }}" as="b" hint-placeholder-count="28">
+<span style="width: 3px; height: {{ b.h }}; border-radius: 1.5px; background: #8E8E93; opacity: {{ b.o }}"></span>
+</sc-for>
+</div>
+</div>
+</div>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 700">접힌 노치 · 임계치 표시 3종</span>
+<span style="font-size: 11px; color: #D5D9DF">301 × 32 · priority 50 (재생 100 보다 낮음) · 넘을 때 10초만 보이고 내려감</span>
+</div>
+<sc-for list="{{ lives }}" as="l" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 24px">
+<div style="width: 212px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; font-weight: 700">{{ l.title }}</span>
+<span style="font-size: 11px; color: #D5D9DF">{{ l.rule }}</span>
+</div>
+<div style="position: relative; width: 424px; height: 56px; overflow: hidden; border-radius: 8px; background: #46546A">
+<div style="height: 32px; background: #2A333F"></div>
+<div style="position: absolute; top: 0; left: 61.5px; width: 301px; height: 32px; box-sizing: border-box; padding: 0 12px; border-radius: 0 0 10px 10px; background: #000000; display: flex; align-items: center; justify-content: space-between">
+<span style="width: 20px; height: 20px; border-radius: 6px; background: #1C1C1E; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ l.isCpu }}" hint-placeholder-val="{{ true }}">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="1.5"></rect><path d="M6.5 1.5v2M9.5 1.5v2M6.5 12.5v2M9.5 12.5v2M1.5 6.5h2M1.5 9.5h2M12.5 6.5h2M12.5 9.5h2"></path></svg>
+</sc-if>
+<sc-if value="{{ l.isMem }}" hint-placeholder-val="{{ false }}">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="4.5" width="13" height="6" rx="1"></rect><path d="M4 10.5v2M6.7 10.5v2M9.3 10.5v2M12 10.5v2M5 7.5h6"></path></svg>
+</sc-if>
+<sc-if value="{{ l.isBat }}" hint-placeholder-val="{{ false }}">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="4.5" width="11" height="7" rx="1.5"></rect><path d="M14.5 7v2"></path><path d="M3.5 6.5v3" stroke-width="2"></path></svg>
+</sc-if>
+</span>
+<span style="display: flex; align-items: center; gap: 6px">
+<span aria-hidden="true" style="height: 14px; display: flex; align-items: flex-end; gap: 2px">
+<sc-for list="{{ l.mini }}" as="m" hint-placeholder-count="4">
+<span style="width: 3px; height: {{ m }}; border-radius: 2px; background: {{ accent }}"></span>
+</sc-for>
+</span>
+<span style="font-size: 11px; font-weight: 700; color: {{ accent }}; font-variant-numeric: tabular-nums">{{ l.text }}</span>
+</span>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+
+</div>
+
+<div style="width: 560px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 700">설정 창 · 추가 항목</span>
+<span style="font-size: 11px; color: #D5D9DF">일반 · 정보 묶음은 그대로. 창 높이 472 → 660</span>
+</div>
+
+<div style="width: 560px; box-sizing: border-box; padding: 14px 20px 16px; border-radius: 10px; background: #1E1E20; font-size: 13px; display: flex; flex-direction: column; gap: 14px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="height: 16px; font-size: 11px; font-weight: 600; color: #A1A1A6">모듈</span>
+<div style="border-radius: 10px; background: #2A2A2D">
+<sc-for list="{{ modules }}" as="m" hint-placeholder-count="4">
+<label style="height: 40px; box-sizing: border-box; padding: 0 14px; border-bottom: 1px solid #3A3A3D; display: flex; align-items: center; justify-content: space-between; cursor: pointer">
+<span style="display: flex; align-items: center; gap: 8px">
+<span>{{ m.label }}</span>
+<sc-if value="{{ m.isNew }}" hint-placeholder-val="{{ false }}">
+<span style="height: 16px; padding: 0 6px; border-radius: 8px; background: {{ accent }}; color: #111111; font-size: 10px; font-weight: 700; line-height: 16px">새 항목</span>
+</sc-if>
+</span>
+<input type="checkbox" checked="{{ m.on }}" onChange="{{ m.toggle }}" style="width: 18px; height: 18px; margin: 0; accent-color: {{ accent }}">
+</label>
+</sc-for>
+<div style="height: 40px; box-sizing: border-box; padding: 0 14px; display: flex; align-items: center; gap: 10px">
+<span style="flex: 1">Claude Code hook</span>
+<span style="font-size: 12px; color: #A1A1A6">설치됨 · ~/.claude/settings.json</span>
+<button style="height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: #3A3A3D; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">다시 설치</button>
+</div>
+</div>
+</div>
+
+<sc-if value="{{ systemOn }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="height: 16px; display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 11px; font-weight: 600; color: #A1A1A6">시스템 알림</span>
+<button onClick="{{ resetThresholds }}" style="height: 16px; padding: 0; border: 0; background: transparent; color: {{ accent }}; font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer">기본값(보통)으로</button>
+</div>
+<div style="border-radius: 10px; background: #2A2A2D">
+<sc-for list="{{ thresholds }}" as="t" hint-placeholder-count="3">
+<div style="height: 40px; box-sizing: border-box; padding: 0 14px; border-top: {{ t.border }}; display: flex; align-items: center; gap: 10px">
+<span id="{{ t.id }}" style="flex: 1">{{ t.label }}</span>
+<span style="font-size: 12px; color: #A1A1A6">{{ t.hint }}</span>
+<div role="radiogroup" aria-labelledby="{{ t.id }}" style="width: 196px; height: 26px; box-sizing: border-box; padding: 2px; border: 1px solid #48484A; border-radius: 8px; background: #1E1E20; display: flex; gap: 2px">
+<sc-for list="{{ t.options }}" as="o" hint-placeholder-count="4">
+<button role="radio" aria-checked="{{ o.selected }}" onClick="{{ o.pick }}" style="flex: 1; height: 20px; padding: 0; border: 0; border-radius: 6px; background: {{ o.bg }}; color: {{ o.fg }}; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">{{ o.label }}</button>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+<span style="font-size: 11px; color: #8E8E93">네트워크는 알림 없이 패널에만 보입니다</span>
+</div>
+</sc-if>
+
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8E64A","options":["#C8E64A","#FF9F0A","#64D2FF","#FF8FB1"]},"alert":{"editor":"boolean","default":false},"noBattery":{"editor":"boolean","default":false},"$preview":{"width":1340,"height":600}}'>
+const GRAPH_SAMPLES = 28;
+const GRAPH_HEIGHT = 50;
+
+function series(seed, base, amp, last) {
+  const values = Array.from({ length: GRAPH_SAMPLES }, (_, i) =>
+    Math.max(2, Math.min(100, base + amp * Math.sin(i * 0.7 + seed) + amp * 0.5 * Math.sin(i * 1.9 + seed * 2))));
+  values[GRAPH_SAMPLES - 1] = last;
+  return values;
+}
+
+function bars(values, height) {
+  return values.map((v, i) => ({
+    h: Math.max(2, Math.round((v / 100) * height)) + 'px',
+    o: i === values.length - 1 ? 1 : 0.35 + (0.4 * i) / values.length,
+  }));
+}
+
+const DEFAULTS = { battery: '20', cpu: '80', memory: 'warning' };
+const OPTIONS = {
+  battery: [['off', '끄기'], ['10', '10%'], ['20', '20%'], ['30', '30%']],
+  cpu: [['off', '끄기'], ['70', '70%'], ['80', '80%'], ['90', '90%']],
+  memory: [['off', '끄기'], ['warning', '경고'], ['critical', '위험']],
+};
+
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props || {};
+    const s = this.state || {};
+    const accent = p.accent ?? '#C8E64A';
+    const alert = p.alert ?? false;
+    const noBattery = p.noBattery ?? false;
+    const ring = (on) => (on ? 'inset 0 0 0 1.5px ' + accent : 'none');
+    const cpuLast = alert ? 92 : 42;
+    const memLast = alert ? 91 : 68;
+    const batLevel = alert ? 18 : 76;
+    const off = s.off || [];
+    const picks = s.picks || DEFAULTS;
+    const modules = [['player', '재생 정보'], ['tray', '파일 트레이'], ['claude', 'Claude Code 승인'], ['system', '시스템 상태']].map(([id, label]) => ({
+      label,
+      isNew: id === 'system',
+      on: !off.includes(id),
+      toggle: () => this.setState({ off: off.includes(id) ? off.filter((x) => x !== id) : off.concat(id) }),
+    }));
+    const thresholds = [
+      ['battery', '배터리 낮음', '미만 · 충전 중 제외'],
+      ['cpu', 'CPU 높음', '이상 30초 지속'],
+      ['memory', '메모리 압박', '이상'],
+    ].map(([key, label, hint], i) => ({
+      id: 'topnoty-threshold-' + key,
+      label,
+      hint,
+      border: i === 0 ? '0' : '1px solid #3A3A3D',
+      options: OPTIONS[key].map(([value, text]) => ({
+        label: text,
+        selected: picks[key] === value,
+        bg: picks[key] === value ? '#48484A' : 'transparent',
+        fg: picks[key] === value ? '#FFFFFF' : '#A1A1A6',
+        pick: () => this.setState({ picks: { ...picks, [key]: value } }),
+      })),
+    }));
+    return {
+      accent,
+      cpu: {
+        over: alert,
+        ring: ring(alert),
+        value: cpuLast + '%',
+        sub: alert ? '사용자 71 · 시스템 21' : '사용자 30 · 시스템 12',
+        bars: bars(series(1, alert ? 84 : 34, alert ? 6 : 14, cpuLast), GRAPH_HEIGHT),
+      },
+      mem: {
+        over: alert,
+        ring: ring(alert),
+        value: memLast + '%',
+        sub: (alert ? '14.6' : '10.9') + ' / 16 GB · ' + (alert ? '압박 경고' : '압박 보통'),
+        bars: bars(series(3, alert ? 88 : 66, 3, memLast), GRAPH_HEIGHT),
+      },
+      bat: {
+        present: !noBattery,
+        absent: noBattery,
+        over: alert && !noBattery,
+        ring: ring(alert && !noBattery),
+        value: batLevel + '%',
+        fill: batLevel + '%',
+        sub: alert ? '약 0:42 남음' : '약 5:10 남음',
+        source: '배터리 사용 중',
+      },
+      net: {
+        down: alert ? '640 KB/s' : '8.4 MB/s',
+        up: alert ? '12 KB/s' : '1.2 MB/s',
+        downBars: bars(series(5, 40, 30, 62), 24),
+        upBars: bars(series(7, 18, 12, 22), 24),
+      },
+      lives: [
+        { title: '배터리 낮음', rule: '20% 미만 · 충전 중 제외 · 22% 이상이면 해제', isBat: true, isCpu: false, isMem: false, mini: [], text: '배터리 18%' },
+        { title: 'CPU 높음', rule: '80% 이상 30초 지속 · 70% 미만 10초면 해제', isBat: false, isCpu: true, isMem: false, mini: ['9px', '12px', '14px', '13px'], text: 'CPU 92%' },
+        { title: '메모리 압박', rule: '압박 «경고» 이상 · «보통»으로 돌아오면 해제', isBat: false, isCpu: false, isMem: true, mini: [], text: '메모리 압박' },
+      ],
+      modules,
+      systemOn: !off.includes('system'),
+      thresholds,
+      resetThresholds: () => this.setState({ picks: DEFAULTS }),
+    };
+  }
+}
+</script>
+</body>
+</html>
