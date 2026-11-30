@@ -30,5 +30,6 @@ let package = Package(
             name: "ClaudeBridgeTests",
             dependencies: ["ClaudeBridge", "ClaudeProtocol", "TopNotyCore"]
         ),
+        .testTarget(name: "TopNotyTests", dependencies: ["TopNoty"]),
     ]
 )
