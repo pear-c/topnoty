@@ -167,10 +167,13 @@ sequenceDiagram
 | 이벤트 | 용도 | topnoty-hook 동작 |
 |---|---|---|
 | `PermissionRequest` | 승인 요청 | 응답을 최대 300초 기다린다(설정의 `timeout` 은 310). SIGTERM 을 받으면 `cancel` 을 보내고 출력 없이 끝낸다 |
+| `PermissionRequest` (`AskUserQuestion`) | 읽기 전용 질문 카드 | 보내고 바로 끝낸다(= pass). 답은 터미널에서 한다 |
 | `PostToolUse` | 터미널에서 먼저 답한 요청을 노치에서 내린다 | 보내고 바로 끝낸다 |
 | `SessionStart` · `UserPromptSubmit` · `Stop` · `SessionEnd` | 세션 목록(실행 중 · 입력 대기). `UserPromptSubmit` · `Stop` · `SessionEnd` 는 그 세션의 남은 요청을 내린다 | 보내고 바로 끝낸다 |
 
 hook 이 기다리는 동안 Claude Code 는 터미널 승인 창을 함께 띄우고, 먼저 답한 쪽이 적용된다(2026-11-30 실측, v2.1.331). 터미널에서 «Yes» 로 답하면 hook 은 신호를 받지 않으므로 `PostToolUse` 로 그 요청을 내리고, «No» 면 hook 이 SIGTERM 을 받아 `cancel` 을 보낸다. 노치에서 내린 요청은 응답 없이 연결을 닫는다(= pass).
+
+`AskUserQuestion` 의 허용은 «질문 창을 띄워도 된다»일 뿐 답이 아니므로 노치는 결정을 만들지 않는다. 세션 · 첫 질문(여러 개면 «외 N개») · 선택지 label(최대 4) · «터미널에서 답하세요» 를 보여 주는 카드만 띄우고, 승인 요청이 있으면 그 뒤에 보인다. 카드는 그 질문의 `PostToolUse`(`tool_use_id` → `questions` 지문 → 세션 최고참 순으로 맞춤. `PostToolUse` 는 입력에 `answers` 를 더해 보낸다) · `UserPromptSubmit` · `Stop` · `SessionEnd` 에서 내려가고, 닫기(×)는 화면에서만 내린다.
 
 `topnoty-hook` 은 어떤 실패에도 Claude Code 를 막지 않는다. 앱이 꺼져 있거나, 소켓 연결이 실패하거나, 대기 시간이 지나면 출력 없이 종료 코드 0 으로 끝나고 Claude Code 는 평소의 승인 창을 띄운다.
 
