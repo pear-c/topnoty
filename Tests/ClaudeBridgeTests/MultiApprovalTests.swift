@@ -146,8 +146,7 @@ import TopNotyCore
         #expect(module.approvals.lastDecision?.request.id == "b")
         try await Task.sleep(for: .seconds(1.0))
         #expect(module.approvals.lastDecision?.request.id == "b")
-        try await Task.sleep(for: .seconds(1.3))
-        #expect(module.approvals.lastDecision == nil)
+        #expect(await eventually { module.approvals.lastDecision == nil })
     }
 
     @Test func vanishedSelectionMovesToSameSessionAndRearms() {
@@ -190,8 +189,7 @@ import TopNotyCore
         clock.advance(by: 1)
         module.decide(id: "a", .allow)
         clock.advance(by: ApprovalQueue.decisionDisplay)
-        try? await Task.sleep(for: .seconds(ApprovalQueue.decisionDisplay + 0.2))
-        #expect(shown(module)?.id == "b")
+        #expect(await eventually { shown(module)?.id == "b" })
         module.decide(id: "b", .allow)
         #expect(module.approvals.count == 1)
     }

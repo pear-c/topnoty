@@ -23,6 +23,27 @@ final class TemporaryDirectory {
     }
 }
 
+/// Wall-clock bounds for «does not wait» checks. They prove the hook skips a 300s wait, not
+/// how fast a process starts: a freshly linked binary's first launch took 1.4s on a busy Mac.
+enum TestTiming {
+    static let noWaitLimit: TimeInterval = 5
+    /// Fake servers hold the line far past `noWaitLimit`, so finishing earlier means no wait.
+    static let serverHold: TimeInterval = 20
+}
+
+/// Polls until `condition` holds; for timers that fire «about» a delay later on a busy machine.
+@MainActor
+func eventually(
+    timeout: TimeInterval = TestTiming.noWaitLimit, _ condition: () -> Bool
+) async -> Bool {
+    let deadline = Date(timeIntervalSinceNow: timeout)
+    while !condition() {
+        guard Date() < deadline else { return false }
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    return true
+}
+
 /// Runs blocking socket code off the cooperative pool.
 func blocking<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
     await withCheckedContinuation { continuation in

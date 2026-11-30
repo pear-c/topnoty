@@ -13,7 +13,7 @@ import Testing
         let started = Date()
         let output = await blocking { client.run(input: input) }
         #expect(output.isEmpty)
-        #expect(Date().timeIntervalSince(started) < 0.5)
+        #expect(Date().timeIntervalSince(started) < TestTiming.noWaitLimit)
     }
 
     @Test(arguments: ["", "garbage", "[1,2]", "{\"hook_event_name\":"])
@@ -87,11 +87,12 @@ import Testing
 
     @Test func timeoutGivesEmptyOutput() async throws {
         let started = Date()
-        let output = try await runAgainstServer(wait: 0.3) { _, _ in
-            Thread.sleep(forTimeInterval: 1.5)
+        let wait: TimeInterval = 0.3
+        let output = try await runAgainstServer(wait: wait) { _, _ in
+            Thread.sleep(forTimeInterval: TestTiming.serverHold)
         }
         #expect(output.isEmpty)
-        #expect(Date().timeIntervalSince(started) < 1.4)
+        #expect(Date().timeIntervalSince(started) < wait + TestTiming.noWaitLimit)
     }
 
     @Test func eventIsSentWithoutWaiting() async throws {
@@ -100,14 +101,14 @@ import Testing
         let received = Recorder<HookMessage>()
         server.serveOnce { _, message in
             message.map(received.append)
-            Thread.sleep(forTimeInterval: 1)
+            Thread.sleep(forTimeInterval: TestTiming.serverHold)
         }
         let client = HookClient(socketPath: directory.socketPath, permissionWait: 5)
         let input = Fixture.data(Fixture.eventPayload(.stop))
         let started = Date()
         let output = await blocking { client.run(input: input) }
         #expect(output.isEmpty)
-        #expect(Date().timeIntervalSince(started) < 0.5)
+        #expect(Date().timeIntervalSince(started) < TestTiming.noWaitLimit)
         let message = try #require(await received.wait { !$0.isEmpty }.first)
         #expect(message.kind == .event)
         withExtendedLifetime((directory, server)) {}
@@ -129,7 +130,9 @@ import Testing
         let started = Date()
         let output = await blocking { client.run(input: input) }
         #expect(output.isEmpty)
-        #expect(Date().timeIntervalSince(started) < UnixSocket.defaultConnectTimeout + 0.5)
+        #expect(
+            Date().timeIntervalSince(started)
+                < UnixSocket.defaultConnectTimeout + TestTiming.noWaitLimit)
         withExtendedLifetime((directory, server)) {}
     }
 
@@ -140,7 +143,7 @@ import Testing
         server.serveOnce { descriptor, message in
             guard let message else { return }
             received.append(message)
-            Thread.sleep(forTimeInterval: 1)
+            Thread.sleep(forTimeInterval: TestTiming.serverHold)
             UnixSocket.writeAll(
                 descriptor, HookReply(id: message.id, decision: .allow).encodedLine())
         }
@@ -149,7 +152,7 @@ import Testing
         let started = Date()
         let output = await blocking { client.run(input: input) }
         #expect(output.isEmpty)
-        #expect(Date().timeIntervalSince(started) < 0.5)
+        #expect(Date().timeIntervalSince(started) < TestTiming.noWaitLimit)
         let message = try #require(await received.wait { !$0.isEmpty }.first)
         #expect(message.kind == .event)
         #expect(message.payload == Fixture.questionPayload())

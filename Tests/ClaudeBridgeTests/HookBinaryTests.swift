@@ -30,7 +30,7 @@ import Testing
             input: Fixture.data(Fixture.permissionPayload()), socket: directory.socketPath)
         #expect(result.status == 0)
         #expect(result.stdout.isEmpty)
-        #expect(result.elapsed < 1)
+        #expect(result.elapsed < TestTiming.noWaitLimit)
     }
 
     @Test func postToolUseWithAppOffExitsAtOnce() async throws {
@@ -39,7 +39,7 @@ import Testing
         let result = try await run(input: input, socket: directory.socketPath)
         #expect(result.status == 0)
         #expect(result.stdout.isEmpty)
-        #expect(result.elapsed < 1)
+        #expect(result.elapsed < TestTiming.noWaitLimit)
     }
 
     @Test func questionExitsZeroSilentlyWithoutWaiting() async throws {
@@ -48,13 +48,13 @@ import Testing
         let off = try await run(input: input, socket: directory.socketPath)
         #expect(off.status == 0)
         #expect(off.stdout.isEmpty)
-        #expect(off.elapsed < 1)
+        #expect(off.elapsed < TestTiming.noWaitLimit)
         let server = try FakeServer(path: directory.socketPath)
-        server.serveOnce { _, _ in Thread.sleep(forTimeInterval: 3) }
+        server.serveOnce { _, _ in Thread.sleep(forTimeInterval: TestTiming.serverHold) }
         let on = try await run(input: input, socket: directory.socketPath)
         #expect(on.status == 0)
         #expect(on.stdout.isEmpty)
-        #expect(on.elapsed < 1.5)
+        #expect(on.elapsed < TestTiming.noWaitLimit)
         withExtendedLifetime(server) {}
     }
 
@@ -69,13 +69,14 @@ import Testing
     @Test func timeoutExitsZeroSilently() async throws {
         let directory = try TemporaryDirectory()
         let server = try FakeServer(path: directory.socketPath)
-        server.serveOnce { _, _ in Thread.sleep(forTimeInterval: 2) }
+        server.serveOnce { _, _ in Thread.sleep(forTimeInterval: TestTiming.serverHold) }
+        let wait: TimeInterval = 0.3
         let result = try await run(
             input: Fixture.data(Fixture.permissionPayload()), socket: directory.socketPath,
-            extraArguments: ["--wait", "0.3"])
+            extraArguments: ["--wait", String(wait)])
         #expect(result.status == 0)
         #expect(result.stdout.isEmpty)
-        #expect(result.elapsed < 1.5)
+        #expect(result.elapsed < wait + TestTiming.noWaitLimit)
         withExtendedLifetime(server) {}
     }
 
@@ -114,10 +115,7 @@ import Testing
         _ = await lines.wait { $0.count == 1 }
         process.task.terminate()
         let seen = await lines.wait { $0.count == 2 }
-        let status = await blocking {
-            process.task.waitUntilExit()
-            return process.task.terminationStatus
-        }
+        let status = await blocking { process.waitForExit() }
         #expect(seen.last?.kind == .cancel)
         #expect(status == 0)
         #expect(process.task.terminationReason == .exit)
@@ -129,6 +127,21 @@ import Testing
         let task: Process
         let stdin: Pipe
         let stdout: Pipe
+        let exited: DispatchSemaphore
+
+        /// `waitUntilExit()` hung forever off the main thread once the child had already been
+        /// reaped (seen 1 in 5 runs), so exit is awaited through `terminationHandler` instead.
+        func waitForExit() -> Int32 {
+            exited.wait()
+            return task.terminationStatus
+        }
+    }
+
+    private static func startWithExitSignal(_ task: Process) throws -> DispatchSemaphore {
+        let exited = DispatchSemaphore(value: 0)
+        task.terminationHandler = { _ in exited.signal() }
+        try task.run()
+        return exited
     }
 
     private func launch(socket: String, extraArguments: [String]) throws -> Launched {
@@ -141,22 +154,36 @@ import Testing
         task.standardInput = stdin
         task.standardOutput = stdout
         task.standardError = FileHandle.nullDevice
-        try task.run()
-        return Launched(task: task, stdin: stdin, stdout: stdout)
+        let exited = try Self.startWithExitSignal(task)
+        return Launched(task: task, stdin: stdin, stdout: stdout, exited: exited)
     }
+
+    /// Pays the first-launch cost of a freshly linked binary once, outside any measurement.
+    private static let warmUp: Void = {
+        guard let executable = executableURL else { return }
+        let task = Process()
+        task.executableURL = executable
+        task.arguments = ["--socket", "/nonexistent/topnoty-warmup.sock"]
+        task.standardInput = FileHandle.nullDevice
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        guard let exited = try? startWithExitSignal(task) else { return }
+        exited.wait()
+    }()
 
     private func run(input: Data, socket: String, extraArguments: [String] = []) async throws
         -> Result
     {
+        await blocking { Self.warmUp }
         let started = Date()
         let process = try launch(socket: socket, extraArguments: extraArguments)
         try process.stdin.fileHandleForWriting.write(contentsOf: input)
         try process.stdin.fileHandleForWriting.close()
         return await blocking {
             let stdout = process.stdout.fileHandleForReading.readDataToEndOfFile()
-            process.task.waitUntilExit()
+            let status = process.waitForExit()
             return Result(
-                status: process.task.terminationStatus, stdout: stdout,
+                status: status, stdout: stdout,
                 elapsed: Date().timeIntervalSince(started))
         }
     }
