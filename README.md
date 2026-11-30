@@ -48,8 +48,11 @@ scripts/bundle.sh 0.1.0   # .build/TopNoty.app, .build/TopNoty-0.1.0.zip
 
 ## 제거
 
-1. 설정 창에서 hook 을 제거합니다. **앱을 지우기 전에** 하세요. 이미 지웠다면 `~/.claude/settings.json` 의 `hooks` 에서 명령이 `topnoty-hook` 으로 끝나는 항목을 직접 지우면 됩니다.
+1. 설정 창에서 hook 을 제거합니다. **앱을 지우기 전에** 하세요. 이미 지웠다면 `~/.claude/settings.json` 의 `hooks` 에서 TopNoty 의 `topnoty-hook` 실행 파일을 가리키는 항목을 직접 지우면 됩니다.
 2. 앱을 종료하고 `/Applications/TopNoty.app` 을 휴지통으로 옮깁니다.
+3. `~/Library/Application Support/TopNoty` 폴더를 지웁니다.
+
+설정이 꼬였다면 `~/.claude/` 에 남은 `settings.json.topnoty-backup-<날짜-시각>` 사본으로 복원할 수 있습니다. hook 을 설치할 때마다 고치기 전 상태가 이 이름으로 저장됩니다.
 
 ## 알려진 한계
 
