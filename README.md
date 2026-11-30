@@ -37,6 +37,7 @@ macOS 14 이상 · Apple Silicon / Intel 둘 다 됩니다.
 ## 소스에서 빌드
 
 Command Line Tools 와 `cmake` 가 필요합니다. Xcode 는 필요 없습니다.
+Swift 6.1 이상이 필요합니다(Xcode 16.4 의 Swift 6.1.2 와 Command Line Tools 의 Swift 6.4 에서 확인).
 
 ```sh
 git clone https://github.com/pear-c/topnoty.git

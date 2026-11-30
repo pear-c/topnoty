@@ -16,8 +16,9 @@ enum SettingsStyle {
 
 struct SettingsView: View {
     @Bindable var settings: TopNotySettings
-    let hook: HookController
-    let loginItem: LoginItemController
+    // Direct @Bindable bindings: Binding(get:set:) closures crash Swift 6.1 IRGen.
+    @Bindable var hook: HookController
+    @Bindable var loginItem: LoginItemController
     let environment: AppEnvironment
     let claudeModule: () -> ClaudeModule?
 
@@ -46,10 +47,7 @@ struct SettingsView: View {
         .ignoresSafeArea()
         .alert(
             hook.notice ?? "",
-            isPresented: Binding(
-                get: { hook.notice != nil },
-                set: { if !$0 { hook.notice = nil } }
-            )
+            isPresented: $hook.isShowingNotice
         ) {
             Button("확인", role: .cancel) {}
         }
@@ -63,13 +61,10 @@ struct SettingsView: View {
             if let note = loginItem.note {
                 SecondaryText(note)
             }
-            Toggle(
-                "로그인 시 실행",
-                isOn: Binding(get: { loginItem.isEnabled }, set: loginItem.setEnabled)
-            )
-            .toggleStyle(.checkbox)
-            .labelsHidden()
-            .disabled(!loginItem.isAvailable)
+            Toggle("로그인 시 실행", isOn: $loginItem.wantsEnabled)
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .disabled(!loginItem.isAvailable)
         }
         SettingsRow {
             Text("펼치는 방법")
@@ -97,9 +92,12 @@ struct SettingsView: View {
             SettingsRow(showsDivider: entry.id != Self.moduleLabels.first?.id) {
                 Text(entry.label)
                 Spacer()
-                Toggle(entry.label, isOn: moduleBinding(entry.id))
-                    .toggleStyle(.checkbox)
-                    .labelsHidden()
+                Toggle(
+                    entry.label,
+                    isOn: $settings[dynamicMember: TopNotySettings.enabledKeyPath(for: entry.id)]
+                )
+                .toggleStyle(.checkbox)
+                .labelsHidden()
             }
         }
         HookRow(
@@ -128,18 +126,6 @@ struct SettingsView: View {
     private static let moduleLabels: [(id: ModuleID, label: String)] = [
         (.player, "재생 정보"), (.tray, "파일 트레이"), (.claude, "Claude Code 승인"),
     ]
-
-    private func moduleBinding(_ id: ModuleID) -> Binding<Bool> {
-        Binding(
-            get: { settings.enabledModules.contains(id) },
-            set: { isOn in
-                settings.enabledModules =
-                    isOn
-                    ? settings.enabledModules.union([id])
-                    : settings.enabledModules.subtracting([id])
-            }
-        )
-    }
 }
 
 struct HookRow: View {
