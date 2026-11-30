@@ -23,8 +23,7 @@ final class TemporaryDirectory {
     }
 }
 
-/// Wall-clock bounds for «does not wait» checks. They prove the hook skips a 300s wait, not
-/// how fast a process starts: a freshly linked binary's first launch took 1.4s on a busy Mac.
+/// Bounds prove «no 300s wait», not launch speed, which varies for a freshly linked binary.
 enum TestTiming {
     static let noWaitLimit: TimeInterval = 5
     /// Fake servers hold the line far past `noWaitLimit`, so finishing earlier means no wait.

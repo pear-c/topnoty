@@ -7,10 +7,14 @@ import Testing
 /// Claude Code.
 @Suite struct HookBinaryTests {
     struct Result {
-        let status: Int32
+        /// Nil when the hook had to be killed after `exitLimit`.
+        let status: Int32?
         let stdout: Data
         let elapsed: TimeInterval
     }
+
+    /// Far above any expected run, so hitting it means a hang, never a slow machine.
+    static let exitLimit: TimeInterval = 30
 
     static var executableURL: URL? {
         let productsDirectory = Bundle.allBundles
@@ -116,6 +120,7 @@ import Testing
         process.task.terminate()
         let seen = await lines.wait { $0.count == 2 }
         let status = await blocking { process.waitForExit() }
+        #expect(status != nil, "topnoty-hook did not exit within \(Self.exitLimit)s")
         #expect(seen.last?.kind == .cancel)
         #expect(status == 0)
         #expect(process.task.terminationReason == .exit)
@@ -129,10 +134,12 @@ import Testing
         let stdout: Pipe
         let exited: DispatchSemaphore
 
-        /// `waitUntilExit()` hung forever off the main thread once the child had already been
-        /// reaped (seen 1 in 5 runs), so exit is awaited through `terminationHandler` instead.
-        func waitForExit() -> Int32 {
-            exited.wait()
+        /// `terminationHandler` instead of `waitUntilExit()`, which can miss an already reaped child.
+        func waitForExit() -> Int32? {
+            guard exited.wait(timeout: .now() + HookBinaryTests.exitLimit) == .success else {
+                task.terminate()
+                return nil
+            }
             return task.terminationStatus
         }
     }
@@ -159,32 +166,48 @@ import Testing
     }
 
     /// Pays the first-launch cost of a freshly linked binary once, outside any measurement.
-    private static let warmUp: Void = {
-        guard let executable = executableURL else { return }
+    /// Returns why it could not, for the calling test to report.
+    private static let warmUpFailure: String? = {
+        guard let executable = executableURL else { return "topnoty-hook is not built" }
         let task = Process()
         task.executableURL = executable
         task.arguments = ["--socket", "/nonexistent/topnoty-warmup.sock"]
         task.standardInput = FileHandle.nullDevice
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice
-        guard let exited = try? startWithExitSignal(task) else { return }
-        exited.wait()
+        let exited: DispatchSemaphore
+        do {
+            exited = try startWithExitSignal(task)
+        } catch {
+            return "warm-up launch failed: \(error)"
+        }
+        guard exited.wait(timeout: .now() + exitLimit) == .success else {
+            task.terminate()
+            return "warm-up run did not exit within \(exitLimit)s"
+        }
+        return nil
     }()
 
     private func run(input: Data, socket: String, extraArguments: [String] = []) async throws
         -> Result
     {
-        await blocking { Self.warmUp }
+        if let failure = await blocking({ Self.warmUpFailure }) {
+            Issue.record(Comment(rawValue: failure))
+        }
         let started = Date()
         let process = try launch(socket: socket, extraArguments: extraArguments)
         try process.stdin.fileHandleForWriting.write(contentsOf: input)
         try process.stdin.fileHandleForWriting.close()
-        return await blocking {
-            let stdout = process.stdout.fileHandleForReading.readDataToEndOfFile()
+        let result = await blocking {
             let status = process.waitForExit()
-            return Result(
-                status: status, stdout: stdout,
-                elapsed: Date().timeIntervalSince(started))
+            let elapsed = Date().timeIntervalSince(started)
+            // Read after exit: a hung child keeps stdout open and would block this read.
+            let stdout = process.stdout.fileHandleForReading.readDataToEndOfFile()
+            return Result(status: status, stdout: stdout, elapsed: elapsed)
         }
+        if result.status == nil {
+            Issue.record("topnoty-hook did not exit within \(Self.exitLimit)s")
+        }
+        return result
     }
 }
