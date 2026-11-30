@@ -40,6 +40,13 @@ public struct SystemStatsEngine: Sendable {
         alerts = AlertMonitor(timing: timing)
     }
 
+    /// Forgets the last counters so the first sample after a pause is not averaged over it.
+    public mutating func resetCounters() {
+        previous = nil
+        snapshot.cpu = nil
+        snapshot.network = nil
+    }
+
     public mutating func ingest(
         _ raw: RawSample, at time: TimeInterval, thresholds: AlertThresholds
     ) {

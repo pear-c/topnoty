@@ -86,6 +86,8 @@ public final class SystemModule: NotchModule {
         loopTask?.cancel()
         loopTask = nil
         banner = nil
+        engine.resetCounters()
+        snapshot = engine.snapshot
     }
 
     public func panelVisibilityChanged(_ isVisible: Bool) {

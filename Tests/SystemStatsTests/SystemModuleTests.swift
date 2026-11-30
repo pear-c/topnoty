@@ -119,6 +119,33 @@ import TopNotyCore
         #expect(module.isRunning == false)
     }
 
+    @Test func restartMeasuresAgainInsteadOfAveragingThePause() throws {
+        let (module, defaults, suite) = try makeModule()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let network = { (bytes: UInt32) in
+            NetworkCounters(interfaces: ["en0": InterfaceBytes(received: bytes, sent: bytes / 4)])
+        }
+        sampler.set(Fixture.raw(network: network(0)))
+        _ = module.tick()
+        clock.advance(1)
+        sampler.set(Fixture.raw(network: network(4096)))
+        _ = module.tick()
+        #expect(module.snapshot.network?.downBytesPerSecond == 4096)
+
+        module.stop()
+        #expect(module.snapshot.network == nil)
+        clock.advance(3600)
+        sampler.set(Fixture.raw(network: network(8192)))
+        _ = module.tick()
+        #expect(module.snapshot.network == nil)
+        #expect(SystemText.rate(module.snapshot.network?.downBytesPerSecond) == "측정 중")
+
+        clock.advance(1)
+        sampler.set(Fixture.raw(network: network(16384)))
+        _ = module.tick()
+        #expect(module.snapshot.network?.downBytesPerSecond == 8192)
+    }
+
     private func waitUntil(_ condition: @escaping () -> Bool) async throws {
         for _ in 0..<500 where !condition() {
             try await Task.sleep(for: .milliseconds(2))

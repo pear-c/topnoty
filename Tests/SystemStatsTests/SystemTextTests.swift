@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct SystemTextTests {
     @Test func formatsRates() {
-        #expect(SystemText.rate(nil) == "—")
+        #expect(SystemText.rate(nil) == "측정 중")
         #expect(SystemText.rate(512) == "512 B/s")
         #expect(SystemText.rate(12 * 1024) == "12 KB/s")
         #expect(SystemText.rate(640 * 1024) == "640 KB/s")

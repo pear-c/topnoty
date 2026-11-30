@@ -3,6 +3,7 @@ import Foundation
 /// Strings shown in the system panel and the collapsed alert, kept pure for tests.
 public enum SystemText {
     static let placeholder = "—"
+    static let measuring = "측정 중"
     private static let kibibyte = 1024.0
 
     public static func percent(_ value: Double?) -> String {
@@ -11,7 +12,7 @@ public enum SystemText {
     }
 
     public static func rate(_ bytesPerSecond: Double?) -> String {
-        guard let bytesPerSecond else { return placeholder }
+        guard let bytesPerSecond else { return measuring }
         let value = max(0, bytesPerSecond)
         let mega = kibibyte * kibibyte
         if value < kibibyte { return "\(Int(value)) B/s" }
