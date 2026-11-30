@@ -26,6 +26,7 @@ Sources/
 ├── NotchShell/      NSPanel · 화면 geometry · 펼침 상태 기계 · 노치 모양과 탭 프레임
 ├── NowPlaying/      mediaremote-adapter 프로세스 · 재생 상태 · 재생 패널
 ├── Tray/            파일 보관함 · drag 감지 · AirDrop · 트레이 패널
+├── SystemStats/     CPU · 메모리 · 배터리 · 네트워크 카운터 · 임계치 판정 · 시스템 패널
 ├── ClaudeProtocol/  앱과 hook 이 주고받는 메시지 · 소켓 경로
 ├── ClaudeBridge/    소켓 서버 · 승인 큐 · 세션 목록 · hook 설치기 · Claude 패널
 ├── topnoty-hook/       Claude Code hook 이 실행하는 CLI
@@ -40,10 +41,12 @@ graph TD
   TopNoty --> NowPlaying
   TopNoty --> Tray
   TopNoty --> ClaudeBridge
+  TopNoty --> SystemStats
   NotchShell --> TopNotyCore
   NowPlaying --> TopNotyCore
   Tray --> TopNotyCore
   ClaudeBridge --> TopNotyCore
+  SystemStats --> TopNotyCore
   ClaudeBridge --> ClaudeProtocol
   Hook[topnoty-hook] --> ClaudeProtocol
 ```
@@ -53,7 +56,7 @@ graph TD
 ## 계약 (TopNotyCore)
 
 ```swift
-public enum ModuleID: String, Sendable, CaseIterable { case player, tray, claude }
+public enum ModuleID: String, Sendable, CaseIterable { case player, tray, claude, system }
 
 public struct LiveActivity: Identifiable {
     public let id: ModuleID
@@ -80,6 +83,7 @@ public protocol NotchModule: AnyObject, Observable {
 | 파일 끌어오는 중 (Tray) | 300 |
 | 승인 대기 (ClaudeBridge) | 200 |
 | 재생 중 (NowPlaying) | 100 |
+| 시스템 임계치 (SystemStats) | 50 |
 
 `TopNotySettings` 는 `UserDefaults` 를 감싼 `@Observable` 저장소다: 로그인 시 실행, 펼치는 방법(hover · click), 표시할 화면(all · builtInOnly), 켠 모듈, 강조 색.
 
