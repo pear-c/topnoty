@@ -11,6 +11,7 @@ public final class NotchShell {
     private let openSettings: @MainActor () -> Void
     private var controllers: [NotchScreenController] = []
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    private var moduleTasks: [Task<Void, Never>] = []
     private var isRunning = false
     private lazy var pointerTracker = PointerTracker { [weak self] sample in
         self?.dispatch(sample)
@@ -34,9 +35,7 @@ public final class NotchShell {
         pointerTracker.start()
         observeSystem()
         observeDisplayScope()
-        for module in modules {
-            Task { await module.start() }
-        }
+        moduleTasks = modules.map { module in Task { await module.start() } }
     }
 
     public func stop() {
@@ -47,6 +46,8 @@ public final class NotchShell {
         observers = []
         for controller in controllers { controller.close() }
         controllers = []
+        for task in moduleTasks { task.cancel() }
+        moduleTasks = []
         for module in modules { module.stop() }
     }
 
