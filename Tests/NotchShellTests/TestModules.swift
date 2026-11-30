@@ -3,6 +3,8 @@ import SwiftUI
 import Testing
 import TopNotyCore
 
+@testable import NotchShell
+
 @MainActor
 @Observable
 final class StubModule: NotchModule {
@@ -52,4 +54,65 @@ func makeTestSettings(trigger: ExpandTrigger = .hover) throws -> TopNotySettings
     let settings = TopNotySettings(defaults: defaults)
     settings.expandTrigger = trigger
     return settings
+}
+
+/// Virtual time for `NotchScheduler`: nothing runs until the test advances the clock.
+@MainActor
+final class ManualClock {
+    private struct Job {
+        let id: Int
+        let due: Duration
+        let action: @MainActor () -> Void
+    }
+
+    private(set) var now: Duration = .zero
+    private var jobs: [Job] = []
+    private var nextID = 0
+
+    var scheduler: NotchScheduler {
+        NotchScheduler { [weak self] delay, action in
+            guard let self else { return {} }
+            let id = nextID
+            nextID += 1
+            jobs.append(Job(id: id, due: now + delay, action: action))
+            return { [weak self] in self?.jobs.removeAll { $0.id == id } }
+        }
+    }
+
+    var pendingDelays: [Duration] { jobs.map { $0.due - now } }
+
+    func advance(by duration: Duration) {
+        now += duration
+        while let next = jobs.filter({ $0.due <= now }).min(by: { $0.due < $1.due }) {
+            jobs.removeAll { $0.id == next.id }
+            next.action()
+        }
+    }
+}
+
+/// A module whose `start()` suspends until cancelled, then reports whether it was.
+@MainActor
+@Observable
+final class SuspendingModule: NotchModule {
+    let id: ModuleID = .player
+    let title = "재생"
+    let hasBadge = false
+    let liveActivity: LiveActivity? = nil
+    @ObservationIgnored let finished: AsyncStream<Bool>
+    @ObservationIgnored private let continuation: AsyncStream<Bool>.Continuation
+
+    init() {
+        (finished, continuation) = AsyncStream.makeStream(of: Bool.self)
+    }
+
+    func makePanel() -> AnyView { AnyView(EmptyView()) }
+
+    func start() async {
+        let stream = AsyncStream<Never> { _ in }
+        for await _ in stream {}
+        continuation.yield(Task.isCancelled)
+        continuation.finish()
+    }
+
+    func stop() {}
 }

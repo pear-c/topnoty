@@ -11,7 +11,8 @@ final class NotchScreenModel {
     @ObservationIgnored let settings: TopNotySettings
     @ObservationIgnored let openSettings: @MainActor () -> Void
     @ObservationIgnored private let panels: [ModuleID: AnyView]
-    @ObservationIgnored private var timers: [NotchTimer: Task<Void, Never>] = [:]
+    @ObservationIgnored let scheduler: NotchScheduler
+    @ObservationIgnored private var timers: [NotchTimer: NotchScheduler.Cancel] = [:]
     @ObservationIgnored var isDragging = false
 
     private(set) var state: NotchState
@@ -20,9 +21,11 @@ final class NotchScreenModel {
         geometry: NotchGeometry,
         modules: [any NotchModule],
         settings: TopNotySettings,
-        openSettings: @escaping @MainActor () -> Void
+        openSettings: @escaping @MainActor () -> Void,
+        scheduler: NotchScheduler = .live
     ) {
         self.geometry = geometry
+        self.scheduler = scheduler
         self.modules = modules
         self.settings = settings
         self.openSettings = openSettings
@@ -66,22 +69,20 @@ final class NotchScreenModel {
     }
 
     func cancelTimers() {
-        for timer in timers.values { timer.cancel() }
+        for cancel in timers.values { cancel() }
         timers = [:]
     }
 
     private func run(_ effect: NotchEffect) {
         switch effect {
         case .schedule(let timer):
-            timers[timer]?.cancel()
-            timers[timer] = Task { [weak self] in
-                try? await Task.sleep(for: timer.delay)
-                guard !Task.isCancelled else { return }
+            timers[timer]?()
+            timers[timer] = scheduler.schedule(timer.delay) { [weak self] in
                 self?.timers[timer] = nil
                 self?.send(.timerFired(timer))
             }
         case .cancel(let timer):
-            timers[timer]?.cancel()
+            timers[timer]?()
             timers[timer] = nil
         }
     }

@@ -18,13 +18,15 @@ import TopNotyCore
     private func makeModel(
         _ modules: [StubModule],
         trigger: ExpandTrigger = .hover,
+        scheduler: NotchScheduler = ManualClock().scheduler,
         openSettings: @escaping @MainActor () -> Void = {}
     ) throws -> NotchScreenModel {
         NotchScreenModel(
             geometry: geometry,
             modules: modules,
             settings: try makeTestSettings(trigger: trigger),
-            openSettings: openSettings
+            openSettings: openSettings,
+            scheduler: scheduler
         )
     }
 
@@ -67,22 +69,53 @@ import TopNotyCore
         #expect(model.state.phase == .expanded(.tray))
     }
 
-    @Test func hoverTimerEffectRunsAndExpands() async throws {
-        let model = try makeModel(StubModule.trio())
+    @Test func hoverTimerExpandsOnlyAfterEightyMilliseconds() throws {
+        let clock = ManualClock()
+        let model = try makeModel(StubModule.trio(), scheduler: clock.scheduler)
 
         model.send(.pointerEntered)
-        #expect(model.state.phase == .collapsed)
-        try await Task.sleep(for: .milliseconds(250))
+        #expect(clock.pendingDelays == [.milliseconds(80)])
 
+        clock.advance(by: .milliseconds(79))
+        #expect(model.state.phase == .collapsed)
+
+        clock.advance(by: .milliseconds(1))
         #expect(model.state.phase == .expanded(.player))
+        #expect(clock.pendingDelays.isEmpty)
     }
 
-    @Test func cancelledTimerNeverFires() async throws {
-        let model = try makeModel(StubModule.trio())
+    @Test func collapseTimerRunsAfterTwoHundredSixtyMilliseconds() throws {
+        let clock = ManualClock()
+        let model = try makeModel(StubModule.trio(), trigger: .click, scheduler: clock.scheduler)
+        model.send(.clicked)
+
+        model.send(.pointerExited)
+        clock.advance(by: .milliseconds(259))
+        #expect(model.state.isExpanded)
+
+        clock.advance(by: .milliseconds(1))
+        #expect(model.state.phase == .collapsed)
+    }
+
+    @Test func cancelledTimerNeverFires() throws {
+        let clock = ManualClock()
+        let model = try makeModel(StubModule.trio(), scheduler: clock.scheduler)
 
         model.send(.pointerEntered)
         model.send(.pointerExited)
-        try await Task.sleep(for: .milliseconds(250))
+        #expect(clock.pendingDelays.isEmpty)
+        clock.advance(by: .seconds(1))
+
+        #expect(model.state.phase == .collapsed)
+    }
+
+    @Test func cancelTimersDropsPendingWork() throws {
+        let clock = ManualClock()
+        let model = try makeModel(StubModule.trio(), scheduler: clock.scheduler)
+
+        model.send(.pointerEntered)
+        model.cancelTimers()
+        clock.advance(by: .seconds(1))
 
         #expect(model.state.phase == .collapsed)
     }
