@@ -8,12 +8,15 @@ final class NotchScreenController {
     let descriptor: ScreenDescriptor
     let model: NotchScreenModel
     let panel: NotchPanel
+    private var lastSample: PointerSample?
+    private var isClosed = false
 
     init(
         descriptor: ScreenDescriptor,
         modules: [any NotchModule],
         settings: TopNotySettings,
         openSettings: @escaping @MainActor () -> Void,
+        scheduler: NotchScheduler = .live,
         onPointerActivity: @escaping (Bool) -> Void
     ) {
         let geometry = ScreenGeometry.notchGeometry(for: descriptor.metrics)
@@ -22,7 +25,8 @@ final class NotchScreenController {
             geometry: geometry,
             modules: modules,
             settings: settings,
-            openSettings: openSettings
+            openSettings: openSettings,
+            scheduler: scheduler
         )
         self.panel = NotchPanel(frame: geometry.panelFrame)
 
@@ -30,11 +34,13 @@ final class NotchScreenController {
         hosting.onPointerActivity = onPointerActivity
         panel.contentView = hosting
         panel.orderFrontRegardless()
+        observeShape()
     }
 
     var panelFrame: CGRect { panel.frame }
 
     func handle(_ sample: PointerSample) {
+        lastSample = sample
         model.isDragging = sample.isDragging
         let rect = model.geometry.visibleRect(for: model.shapeKind)
         let isInside = ScreenGeometry.contains(rect, sample.location)
@@ -50,11 +56,33 @@ final class NotchScreenController {
         model.send(event)
     }
 
+    /// A stationary pointer sends no events, so re-run the hit test whenever the shape changes.
+    private func observeShape() {
+        withObservationTracking {
+            _ = model.shapeKind
+        } onChange: { [weak self] in
+            // onChange runs in willSet on the mutating thread; every mutation is on the main actor.
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                _ = self.model.scheduler.schedule(.zero) { [weak self] in
+                    self?.shapeDidChange()
+                }
+            }
+        }
+    }
+
+    private func shapeDidChange() {
+        guard !isClosed else { return }
+        observeShape()
+        if let lastSample { handle(lastSample) }
+    }
+
     func bringToFront() {
         panel.orderFrontRegardless()
     }
 
     func close() {
+        isClosed = true
         model.cancelTimers()
         panel.orderOut(nil)
         panel.close()

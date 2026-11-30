@@ -19,13 +19,15 @@ import TopNotyCore
 
     private func makeController(
         _ modules: [StubModule],
-        trigger: ExpandTrigger = .click
+        trigger: ExpandTrigger = .click,
+        clock: ManualClock = ManualClock()
     ) throws -> NotchScreenController {
         NotchScreenController(
             descriptor: descriptor,
             modules: modules,
             settings: try makeTestSettings(trigger: trigger),
             openSettings: {},
+            scheduler: clock.scheduler,
             onPointerActivity: { _ in }
         )
     }
@@ -101,13 +103,90 @@ import TopNotyCore
         #expect(controller.model.state.isExpanded)
     }
 
-    @Test func dragIntoNotchExpandsInClickMode() async throws {
-        let controller = try makeController(StubModule.trio(), trigger: .click)
+    @Test func dragIntoNotchExpandsInClickMode() throws {
+        let clock = ManualClock()
+        let controller = try makeController(StubModule.trio(), trigger: .click, clock: clock)
         defer { controller.close() }
 
         controller.handle(pointer(755, 975, dragging: true))
-        try await Task.sleep(for: .milliseconds(250))
+        clock.advance(by: .milliseconds(80))
 
         #expect(controller.model.state.isExpanded)
+    }
+
+    // MARK: hit test follows shape changes under a stationary pointer
+
+    @Test func liveActivityAppearingUnderStillPointerCapturesClicks() throws {
+        let clock = ManualClock()
+        let modules = StubModule.trio()
+        let controller = try makeController(modules, clock: clock)
+        defer { controller.close() }
+        controller.handle(pointer(620, 970))
+        #expect(controller.panel.ignoresMouseEvents)
+
+        modules[0].goLive(priority: LiveActivityPriority.nowPlaying)
+        clock.advance(by: .zero)
+
+        #expect(!controller.panel.ignoresMouseEvents)
+        #expect(controller.model.state.isPointerInside)
+    }
+
+    @Test func liveActivityEndingUnderStillPointerPassesClicksAgain() throws {
+        let clock = ManualClock()
+        let modules = StubModule.trio()
+        modules[0].goLive(priority: LiveActivityPriority.nowPlaying)
+        let controller = try makeController(modules, clock: clock)
+        defer { controller.close() }
+        controller.handle(pointer(620, 970))
+        #expect(!controller.panel.ignoresMouseEvents)
+
+        modules[0].liveActivity = nil
+        clock.advance(by: .zero)
+
+        #expect(controller.panel.ignoresMouseEvents)
+        #expect(!controller.model.state.isPointerInside)
+    }
+
+    @Test func collapsingUnderStillPointerPassesClicksAgain() throws {
+        let clock = ManualClock()
+        let controller = try makeController(StubModule.trio(), clock: clock)
+        defer { controller.close() }
+        controller.send(.clicked)
+        controller.handle(pointer(755, 800))
+        #expect(!controller.panel.ignoresMouseEvents)
+
+        controller.send(.collapseRequested)
+        clock.advance(by: .zero)
+
+        #expect(controller.panel.ignoresMouseEvents)
+        #expect(!controller.model.state.isPointerInside)
+    }
+
+    @Test func shapeKeepsBeingObservedAfterFirstChange() throws {
+        let clock = ManualClock()
+        let modules = StubModule.trio()
+        let controller = try makeController(modules, clock: clock)
+        defer { controller.close() }
+        controller.handle(pointer(620, 970))
+
+        modules[0].goLive(priority: LiveActivityPriority.nowPlaying)
+        clock.advance(by: .zero)
+        modules[0].liveActivity = nil
+        clock.advance(by: .zero)
+
+        #expect(controller.panel.ignoresMouseEvents)
+    }
+
+    @Test func closedControllerIgnoresLateShapeChanges() throws {
+        let clock = ManualClock()
+        let modules = StubModule.trio()
+        let controller = try makeController(modules, clock: clock)
+        controller.handle(pointer(620, 970))
+        controller.close()
+
+        modules[0].goLive(priority: LiveActivityPriority.nowPlaying)
+        clock.advance(by: .zero)
+
+        #expect(!controller.model.state.isPointerInside)
     }
 }
