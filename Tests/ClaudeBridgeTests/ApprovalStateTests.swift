@@ -173,10 +173,10 @@ import Testing
         let running = ClaudeSession(id: "a", projectName: "p", activity: .running, lastSeen: Date())
         let idle = ClaudeSession(
             id: "a", projectName: "p", activity: .waitingForInput, lastSeen: Date())
-        #expect(SessionStatus(session: running, hasPendingRequest: true).label == "승인 대기")
-        #expect(SessionStatus(session: running, hasPendingRequest: false).label == "실행 중")
-        #expect(SessionStatus(session: idle, hasPendingRequest: false).label == "입력 대기")
-        #expect(!SessionStatus(session: idle, hasPendingRequest: false).isActive)
+        #expect(SessionStatus(session: running, pendingRequestCount: 2).label == "승인 대기 2")
+        #expect(SessionStatus(session: running, pendingRequestCount: 0).label == "실행 중")
+        #expect(SessionStatus(session: idle, pendingRequestCount: 0).label == "입력 대기")
+        #expect(!SessionStatus(session: idle, pendingRequestCount: 0).isActive)
     }
 
     @Test func relativeAgeLabels() {

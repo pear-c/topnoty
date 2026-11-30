@@ -126,7 +126,7 @@ import TopNotyCore
         #expect(module.hasBadge)
         let session = try #require(module.sessionList.sessions.first)
         let status = SessionStatus(
-            session: session, hasPendingRequest: false, hasPendingQuestion: true)
+            session: session, pendingRequestCount: 0, hasPendingQuestion: true)
         #expect(status.label == "답변 대기")
     }
 

@@ -22,6 +22,11 @@ public final class ClaudeModule: NotchModule {
     public private(set) var isListening = false
     /// Drives the buttons' enabled look; `decide(id:_:)` re-checks with the clock.
     public private(set) var armedRequestID: String?
+    private(set) var approvalCursor = SelectionCursor()
+    private(set) var questionCursor = SelectionCursor()
+    /// Set when the user picks a session that has only a question; approvals otherwise lead.
+    /// A new approval or the picked question leaving clears it.
+    private(set) var prefersQuestion = false
 
     @ObservationIgnored let settings: TopNotySettings
     @ObservationIgnored private let socketURL: URL
@@ -66,6 +71,63 @@ public final class ClaudeModule: NotchModule {
     /// Hides a question card from the notch; the terminal still waits for the answer.
     public func dismissQuestion(id: String) {
         questions.dismiss(id: id)
+        refreshPresentation()
+    }
+
+    var displayedCard: DisplayedCard {
+        if let decided = approvals.lastDecision { return .decided(decided) }
+        let approval = approvalCursor.pick(from: approvals.pending)
+        let question = questionCursor.pick(from: questions.cards)
+        if let question, prefersQuestion || approval == nil,
+            let position = questionCursor.position(in: questions.cards)
+        {
+            return .question(question, position)
+        }
+        if let approval, let position = approvalCursor.position(in: approvals.pending) {
+            return .approval(approval, position)
+        }
+        return .empty
+    }
+
+    var sessionRows: [SessionRowModel] {
+        SessionRowModel.rows(
+            sessions: sessionList.sessions, approvals: approvals.pending, questions: questions.cards
+        )
+    }
+
+    /// ‹ › on the card. Every switch goes through `refreshPresentation`, which re-arms.
+    func showAdjacent(_ offset: Int) {
+        switch displayedCard {
+        case .approval:
+            approvalCursor.step(by: offset, in: approvals.pending)
+        case .question:
+            questionCursor.step(by: offset, in: questions.cards)
+        case .decided, .empty:
+            return
+        }
+        refreshPresentation()
+    }
+
+    /// A session row: its oldest approval, else its oldest question; otherwise nothing happens.
+    func selectSession(id sessionID: String) {
+        if let request = approvals.pending.first(where: { $0.sessionID == sessionID }) {
+            approvalCursor.select(request)
+            prefersQuestion = false
+        } else if let card = questions.cards.first(where: { $0.sessionID == sessionID }) {
+            questionCursor.select(card)
+            prefersQuestion = true
+        } else {
+            return
+        }
+        endDecisionDisplay()
+        refreshPresentation()
+    }
+
+    /// An explicit pick replaces the «decided» view at once instead of waiting it out.
+    private func endDecisionDisplay() {
+        decisionTask?.cancel()
+        decisionTask = nil
+        approvals.clearDecision()
     }
 
     public func makePanel() -> AnyView {
@@ -141,6 +203,7 @@ public final class ClaudeModule: NotchModule {
                 return
             }
             approvals.enqueue(request)
+            prefersQuestion = false
             HookPayload.event(payload: payload).map { sessionList.apply($0, at: now) }
         case .event(let payload) where QuestionPayload.isQuestion(payload):
             receiveQuestion(payload, now: now)
@@ -165,7 +228,15 @@ public final class ClaudeModule: NotchModule {
     }
 
     private func refreshPresentation() {
-        let shown = approvals.lastDecision == nil ? approvals.current?.id : nil
+        // The picked question is gone: fall back to approvals first rather than to another one.
+        if let picked = questionCursor.selectedID,
+            !questions.cards.contains(where: { $0.id == picked })
+        {
+            prefersQuestion = false
+        }
+        approvalCursor.settle(on: approvals.pending)
+        questionCursor.settle(on: questions.cards)
+        let shown = displayedCard.approvalID
         guard shown != presentedRequestID else { return }
         presentedRequestID = shown
         presentedSince = clock()

@@ -16,11 +16,10 @@ struct ClaudePanel: View {
             card
                 .frame(width: Self.cardWidth, height: NotchMetrics.panelSize.height)
             SessionColumn(
-                sessions: Array(module.sessionList.sessions.prefix(Self.maximumSessionRows)),
-                pendingSessionIDs: Set(module.approvals.pending.map(\.sessionID)),
-                questionSessionIDs: Set(module.questions.cards.map(\.sessionID)),
+                rows: Array(module.sessionRows.prefix(Self.maximumSessionRows)),
+                selectedSessionID: module.displayedCard.sessionID,
                 accent: accent
-            )
+            ) { module.selectSession(id: $0) }
             .frame(
                 width: Self.sessionsWidth, height: NotchMetrics.panelSize.height,
                 alignment: .topLeading)
@@ -31,18 +30,21 @@ struct ClaudePanel: View {
 
     private var card: some View {
         Group {
-            if let decided = module.approvals.lastDecision {
+            switch module.displayedCard {
+            case .decided(let decided):
                 DecidedView(decided: decided, accent: accent)
-            } else if let request = module.approvals.current {
+            case .approval(let request, let position):
                 RequestView(
-                    request: request, accent: accent,
-                    isArmed: module.armedRequestID == request.id
-                ) { module.decide(id: request.id, $0) }
-            } else if let question = module.questions.current {
-                QuestionView(card: question, accent: accent) {
-                    module.dismissQuestion(id: question.id)
-                }
-            } else {
+                    request: request, position: position, accent: accent,
+                    isArmed: module.armedRequestID == request.id,
+                    step: { module.showAdjacent($0) },
+                    decide: { module.decide(id: request.id, $0) })
+            case .question(let question, let position):
+                QuestionView(
+                    card: question, position: position, accent: accent,
+                    step: { module.showAdjacent($0) },
+                    dismiss: { module.dismissQuestion(id: question.id) })
+            case .empty:
                 EmptyRequestView()
             }
         }
@@ -54,24 +56,17 @@ struct ClaudePanel: View {
 
 private struct RequestView: View {
     let request: ApprovalRequest
+    let position: QueuePosition
     let accent: Color
     let isArmed: Bool
+    let step: (Int) -> Void
     let decide: (Decision) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                AccentPill(text: "승인 요청", accent: accent)
-                Text(request.projectName)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text(RelativeAge.label(since: request.receivedAt, now: context.date))
-                        .font(.system(size: 11))
-                        .foregroundStyle(NotchColor.text3)
-                }
-            }
+            CardHeader(
+                title: "승인 요청", position: position, projectName: request.projectName,
+                receivedAt: request.receivedAt, accent: accent, step: step)
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 4) {
                 Text(request.toolName)
@@ -166,10 +161,10 @@ private struct EmptyRequestView: View {
 }
 
 private struct SessionColumn: View {
-    let sessions: [ClaudeSession]
-    let pendingSessionIDs: Set<String>
-    let questionSessionIDs: Set<String>
+    let rows: [SessionRowModel]
+    let selectedSessionID: String?
     let accent: Color
+    let select: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -177,24 +172,31 @@ private struct SessionColumn: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(NotchColor.text3)
                 .frame(height: 16)
-            ForEach(sessions) { session in
-                SessionRow(
-                    session: session,
-                    status: SessionStatus(
-                        session: session,
-                        hasPendingRequest: pendingSessionIDs.contains(session.id),
-                        hasPendingQuestion: questionSessionIDs.contains(session.id)),
-                    accent: accent
-                )
+            ForEach(rows) { row in
+                let isSelected = row.id == selectedSessionID && row.status.hasPendingItem
+                if row.status.hasPendingItem {
+                    Button {
+                        select(row.id)
+                    } label: {
+                        SessionRow(row: row, isSelected: isSelected, accent: accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                } else {
+                    SessionRow(row: row, isSelected: false, accent: accent)
+                }
             }
         }
     }
 }
 
 private struct SessionRow: View {
-    let session: ClaudeSession
-    let status: SessionStatus
+    let row: SessionRowModel
+    let isSelected: Bool
     let accent: Color
+
+    private var session: ClaudeSession { row.session }
+    private var status: SessionStatus { row.status }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -218,7 +220,11 @@ private struct SessionRow: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 44)
-        .background(RoundedRectangle(cornerRadius: 12).fill(NotchColor.surface1))
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(isSelected ? NotchColor.surface2 : NotchColor.surface1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
     }
 }
