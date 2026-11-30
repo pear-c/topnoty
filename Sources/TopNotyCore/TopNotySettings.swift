@@ -29,6 +29,7 @@ public final class TopNotySettings {
         static let cpuAlert = "cpuAlert"
         static let memoryAlert = "memoryAlert"
         static let knownModules = "knownModules"
+        static let showsUsageLimits = "showsUsageLimits"
     }
 
     /// Modules that existed before `knownModules` was stored (v0.1).
@@ -60,6 +61,10 @@ public final class TopNotySettings {
     public var memoryAlert: MemoryAlertSetting {
         didSet { defaults.set(memoryAlert.rawValue, forKey: Key.memoryAlert) }
     }
+    /// The user linked Claude Code's statusLine; the settings file itself is the truth.
+    public var showsUsageLimits: Bool {
+        didSet { defaults.set(showsUsageLimits, forKey: Key.showsUsageLimits) }
+    }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -77,6 +82,7 @@ public final class TopNotySettings {
             ?? .standard
         memoryAlert =
             defaults.string(forKey: Key.memoryAlert).flatMap(MemoryAlertSetting.init) ?? .standard
+        showsUsageLimits = defaults.bool(forKey: Key.showsUsageLimits)
     }
 
     /// Modules added in a later version start enabled even when an older set was stored.

@@ -12,6 +12,8 @@ public enum BridgeServerError: Error, Equatable {
 public enum BridgeIncoming: Sendable, Equatable {
     case permission(id: String, payload: JSONValue)
     case event(payload: JSONValue)
+    /// A trimmed statusLine payload from `topnoty-hook statusline`.
+    case status(payload: JSONValue)
     /// The hook sent `cancel`, hung up, or timed out before a reply.
     case cancelled(id: String)
 }
@@ -158,6 +160,9 @@ public final class BridgeServer: @unchecked Sendable {
         case .event:
             guard let payload = message.payload else { return false }
             deliver(.event(payload: payload))
+        case .status:
+            guard let payload = message.payload else { return false }
+            deliver(.status(payload: payload))
         case .cancel:
             guard connection.requestID == message.id else { return false }
             closeConnection(descriptor, notify: true)

@@ -18,6 +18,8 @@ struct ClaudePanel: View {
             SessionColumn(
                 rows: Array(module.sessionRows.prefix(Self.maximumSessionRows)),
                 selectedSessionID: module.displayedCard.sessionID,
+                usage: module.usage,
+                limits: { module.limitsBlock(at: $0) },
                 accent: accent
             ) { module.selectSession(id: $0) }
             .frame(
@@ -157,74 +159,5 @@ private struct EmptyRequestView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(NotchColor.text2)
         }
-    }
-}
-
-private struct SessionColumn: View {
-    let rows: [SessionRowModel]
-    let selectedSessionID: String?
-    let accent: Color
-    let select: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("세션")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(NotchColor.text3)
-                .frame(height: 16)
-            ForEach(rows) { row in
-                let isSelected = row.id == selectedSessionID && row.status.hasPendingItem
-                if row.status.hasPendingItem {
-                    Button {
-                        select(row.id)
-                    } label: {
-                        SessionRow(row: row, isSelected: isSelected, accent: accent)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                } else {
-                    SessionRow(row: row, isSelected: false, accent: accent)
-                }
-            }
-        }
-    }
-}
-
-private struct SessionRow: View {
-    let row: SessionRowModel
-    let isSelected: Bool
-    let accent: Color
-
-    private var session: ClaudeSession { row.session }
-    private var status: SessionStatus { row.status }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Group {
-                if status.isActive {
-                    Circle().fill(accent)
-                } else {
-                    Circle().strokeBorder(NotchColor.text3, lineWidth: 1.5)
-                }
-            }
-            .frame(width: 8, height: 8)
-            .accessibilityHidden(true)
-            Text(session.projectName)
-                .font(.system(size: 12, weight: .semibold))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(status.label)
-                .font(.system(size: 11))
-                .foregroundStyle(NotchColor.text2)
-        }
-        .padding(.horizontal, 12)
-        .frame(height: 44)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(isSelected ? NotchColor.surface2 : NotchColor.surface1)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
     }
 }

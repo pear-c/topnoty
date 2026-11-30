@@ -20,6 +20,10 @@ public final class ClaudeModule: NotchModule {
     public private(set) var questions = QuestionQueue()
     public private(set) var sessionList = SessionList()
     public private(set) var isListening = false
+    public private(set) var usage = UsageState()
+    /// Set by the settings window when it finds the statusLine wrapper gone; the app never
+    /// reads Claude Code's settings on its own (I3).
+    public var isUsageLinkBroken = false
     /// Drives the buttons' enabled look; `decide(id:_:)` re-checks with the clock.
     public private(set) var armedRequestID: String?
     private(set) var approvalCursor = SelectionCursor()
@@ -37,15 +41,28 @@ public final class ClaudeModule: NotchModule {
     @ObservationIgnored private var armTask: Task<Void, Never>?
     @ObservationIgnored private var presentedRequestID: String?
     @ObservationIgnored private var presentedSince = Date.distantPast
+    @ObservationIgnored private let readTranscript: @Sendable (String) -> TranscriptUsage?
+    @ObservationIgnored private var transcriptReads: Set<String> = []
+    @ObservationIgnored private var transcriptRereads: Set<String> = []
 
     public init(
         settings: TopNotySettings,
         socketURL: URL = BridgePaths.defaultSocketURL,
-        clock: @escaping @Sendable () -> Date = { Date() }
+        clock: @escaping @Sendable () -> Date = { Date() },
+        readTranscript: @escaping @Sendable (String) -> TranscriptUsage? = {
+            TranscriptReader.lastUsage(path: $0)
+        }
     ) {
         self.settings = settings
         self.socketURL = socketURL
         self.clock = clock
+        self.readTranscript = readTranscript
+    }
+
+    func limitsBlock(at now: Date) -> LimitsBlock {
+        LimitsBlock.make(
+            isLinked: settings.showsUsageLimits, isBroken: isUsageLinkBroken, usage: usage,
+            now: now)
     }
 
     public var hasBadge: Bool { approvals.count > 0 || questions.count > 0 }
@@ -211,6 +228,9 @@ public final class ClaudeModule: NotchModule {
             guard let event = HookPayload.event(payload: payload) else { return }
             sessionList.apply(event, at: now)
             releaseAnswered(by: event)
+            trackContext(after: event)
+        case .status(let payload):
+            usage.applyStatus(payload)
         case .cancelled(let id):
             approvals.remove(id: id)
         }
@@ -264,6 +284,42 @@ public final class ClaudeModule: NotchModule {
             }
         case .sessionStart, .permissionRequest:
             break
+        }
+    }
+
+    /// Transcripts are read off the main actor; a session gets one read at a time, and an event
+    /// that arrives during it asks for one more read afterwards.
+    private func trackContext(after event: HookEvent) {
+        switch event.name {
+        case .sessionEnd:
+            usage.removeSession(id: event.sessionID)
+        case .sessionStart, .stop, .postToolUse:
+            guard let path = event.transcriptPath else { return }
+            readContext(sessionID: event.sessionID, path: path)
+        case .userPromptSubmit, .permissionRequest:
+            break
+        }
+    }
+
+    private func readContext(sessionID: String, path: String) {
+        guard transcriptReads.insert(sessionID).inserted else {
+            transcriptRereads.insert(sessionID)
+            return
+        }
+        let read = readTranscript
+        Task.detached(priority: .utility) { [weak self] in
+            let result = read(path)
+            await self?.finishContextRead(sessionID: sessionID, path: path, result: result)
+        }
+    }
+
+    private func finishContextRead(sessionID: String, path: String, result: TranscriptUsage?) {
+        transcriptReads.remove(sessionID)
+        if let result, sessionList.sessions.contains(where: { $0.id == sessionID }) {
+            usage.applyTranscript(sessionID: sessionID, usage: result)
+        }
+        if transcriptRereads.remove(sessionID) != nil {
+            readContext(sessionID: sessionID, path: path)
         }
     }
 
