@@ -6,32 +6,16 @@ struct QuestionView: View {
     static let answerHint = "터미널에서 답하세요"
 
     let card: QuestionCard
+    let position: QueuePosition
     let accent: Color
+    let step: (Int) -> Void
     let dismiss: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                AccentPill(text: "질문", accent: accent)
-                Text(card.projectName)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text(RelativeAge.label(since: card.receivedAt, now: context.date))
-                        .font(.system(size: 11))
-                        .foregroundStyle(NotchColor.text3)
-                }
-                Button(action: dismiss) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(NotchColor.text3)
-                        .frame(width: 18, height: 18)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("질문 카드 닫기")
-            }
+            CardHeader(
+                title: "질문", position: position, projectName: card.projectName,
+                receivedAt: card.receivedAt, accent: accent, step: step, dismiss: dismiss)
             Spacer(minLength: 0)
             questionBox
             Spacer(minLength: 0)
