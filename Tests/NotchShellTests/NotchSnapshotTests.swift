@@ -5,52 +5,87 @@ import TopNotyCore
 
 @testable import NotchShell
 
-/// Renders the real root view offscreen for side-by-side comparison with the mockup.
-/// Runs only with `NOTCHSHELL_SNAPSHOT_DIR=<dir> scripts/test.sh --filter NotchSnapshotTests`.
+/// Renders the real root view offscreen and measures the black notch in the image.
+/// `NOTCHSHELL_SNAPSHOT_DIR=<dir>` additionally saves the PNGs for comparison with the mockup.
 @MainActor
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["NOTCHSHELL_SNAPSHOT_DIR"] != nil))
-struct NotchSnapshotTests {
-    private enum Scenario: String, CaseIterable {
+@Suite struct NotchSnapshotTests {
+    enum Scenario: String, CaseIterable, Sendable {
         case idle, playing, approval, drag, expandedPlayer, expandedClaude
+
+        var isExpanded: Bool { self == .expandedPlayer || self == .expandedClaude }
     }
 
-    private static let screens: [(name: String, metrics: ScreenMetrics)] = [
-        (
-            "builtin",
-            ScreenMetrics(
-                frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
-                safeAreaTop: 32,
-                auxiliaryLeftWidth: 663,
-                auxiliaryRightWidth: 664
-            )
-        ),
-        (
-            "external",
-            ScreenMetrics(
-                frame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
-                safeAreaTop: 0,
-                auxiliaryLeftWidth: nil,
-                auxiliaryRightWidth: nil
-            )
-        ),
-    ]
+    enum Screen: String, CaseIterable, Sendable {
+        case builtin, external
 
-    @Test func renderAllScenarios() throws {
+        var metrics: ScreenMetrics {
+            switch self {
+            case .builtin:
+                ScreenMetrics(
+                    frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                    safeAreaTop: 32,
+                    auxiliaryLeftWidth: 663,
+                    auxiliaryRightWidth: 664
+                )
+            case .external:
+                ScreenMetrics(
+                    frame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
+                    safeAreaTop: 0,
+                    auxiliaryLeftWidth: nil,
+                    auxiliaryRightWidth: nil
+                )
+            }
+        }
+    }
+
+    /// Body size from UI-SPEC; the drag ring paints the bottom 2 pt in the accent colour.
+    private static func expectedBody(_ scenario: Scenario, _ screen: Screen) -> CGSize {
+        let (base, bar): (CGFloat, CGFloat) = screen == .builtin ? (185, 32) : (160, 24)
+        switch scenario {
+        case .idle: return CGSize(width: base, height: bar)
+        case .playing, .approval: return CGSize(width: base + 116, height: bar)
+        case .drag: return CGSize(width: base + 116, height: bar - 2)
+        case .expandedPlayer, .expandedClaude: return CGSize(width: 620, height: bar + 188)
+        }
+    }
+
+    private static let scale: CGFloat = 2
+
+    @Test(arguments: Screen.allCases, Scenario.allCases)
+    func renderedNotchMatchesSpec(screen: Screen, scenario: Scenario) throws {
+        let image = try render(scenario, metrics: screen.metrics)
+        let measured = try #require(NotchMeasurement(image: image, scale: Self.scale))
+        let expected = Self.expectedBody(scenario, screen)
+        let panelWidth = ScreenGeometry.notchGeometry(for: screen.metrics).panelFrame.width
+
+        #expect(measured.bodyWidth == expected.width)
+        #expect(measured.centerHeight == expected.height)
+        #expect(measured.centerX == panelWidth / 2)
+        #expect(measured.topRowWidth > expected.width + NotchMetrics.earRadius)
+        #expect(measured.hasAccentRing == (scenario == .drag))
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NOTCHSHELL_SNAPSHOT_DIR"] != nil))
+    func writeSnapshots() throws {
         let directory = try #require(ProcessInfo.processInfo.environment["NOTCHSHELL_SNAPSHOT_DIR"])
         try FileManager.default.createDirectory(
             atPath: directory,
             withIntermediateDirectories: true
         )
-        for screen in Self.screens {
+        for screen in Screen.allCases {
             for scenario in Scenario.allCases {
+                let image = try render(scenario, metrics: screen.metrics)
+                let data = try #require(
+                    NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+                )
                 let url = URL(fileURLWithPath: directory)
-                    .appendingPathComponent("\(screen.name)-\(scenario.rawValue).png")
-                try render(scenario, metrics: screen.metrics, to: url)
+                    .appendingPathComponent("\(screen.rawValue)-\(scenario.rawValue).png")
+                try data.write(to: url)
             }
         }
     }
 
-    private func render(_ scenario: Scenario, metrics: ScreenMetrics, to url: URL) throws {
+    private func render(_ scenario: Scenario, metrics: ScreenMetrics) throws -> CGImage {
         let settings = try makeTestSettings(trigger: .click)
         let geometry = ScreenGeometry.notchGeometry(for: metrics)
         let modules = SnapshotFakes.modules(for: scenario.rawValue, accent: settings.accent.color)
@@ -58,9 +93,10 @@ struct NotchSnapshotTests {
             geometry: geometry,
             modules: modules,
             settings: settings,
-            openSettings: {}
+            openSettings: {},
+            scheduler: ManualClock().scheduler
         )
-        if scenario == .expandedPlayer || scenario == .expandedClaude {
+        if scenario.isExpanded {
             model.send(.clicked)
         }
         let frame = geometry.panelFrame
@@ -73,12 +109,85 @@ struct NotchSnapshotTests {
         .environment(\.colorScheme, .dark)
 
         let renderer = ImageRenderer(content: stage)
-        renderer.scale = 2
-        let image = try #require(renderer.cgImage)
-        let data = try #require(
-            NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-        )
-        try data.write(to: url)
+        renderer.scale = Self.scale
+        return try #require(renderer.cgImage)
+    }
+}
+
+/// Black-pixel extents of the rendered notch, in points.
+private struct NotchMeasurement {
+    let bodyWidth: CGFloat
+    let topRowWidth: CGFloat
+    let centerX: CGFloat
+    let centerHeight: CGFloat
+    let hasAccentRing: Bool
+
+    init?(image: CGImage, scale: CGFloat) {
+        guard let pixels = RGBAPixels(image) else { return nil }
+        let bodyRow = Int(10 * scale)
+        guard let body = pixels.blackRun(row: bodyRow), let top = pixels.blackRun(row: 0)
+        else { return nil }
+        let column = pixels.width / 2
+        let blackRows = (0..<pixels.height).filter { pixels.isBlack(x: column, y: $0) }
+        guard let lastBlack = blackRows.last else { return nil }
+        bodyWidth = CGFloat(body.count) / scale
+        topRowWidth = CGFloat(top.count) / scale
+        centerX = CGFloat(body.lowerBound + body.upperBound) / 2 / scale
+        centerHeight = CGFloat(lastBlack + 1) / scale
+        hasAccentRing = pixels.isAccent(x: column, y: lastBlack + 1)
+    }
+}
+
+private struct RGBAPixels {
+    let width: Int
+    let height: Int
+    private let bytes: [UInt8]
+
+    init?(_ image: CGImage) {
+        let (width, height) = (image.width, image.height)
+        var buffer = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = buffer.withUnsafeMutableBytes { raw -> Bool in
+            guard
+                let context = CGContext(
+                    data: raw.baseAddress,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: width * 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                )
+            else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        self.width = width
+        self.height = height
+        bytes = buffer
+    }
+
+    private func rgb(x: Int, y: Int) -> (Int, Int, Int)? {
+        guard (0..<width).contains(x), (0..<height).contains(y) else { return nil }
+        let index = (y * width + x) * 4
+        return (Int(bytes[index]), Int(bytes[index + 1]), Int(bytes[index + 2]))
+    }
+
+    func isBlack(x: Int, y: Int) -> Bool {
+        guard let (red, green, blue) = rgb(x: x, y: y) else { return false }
+        return max(red, green, blue) < 6
+    }
+
+    func isAccent(x: Int, y: Int) -> Bool {
+        guard let (red, green, blue) = rgb(x: x, y: y) else { return false }
+        return green > 180 && blue < 120 && red > 140
+    }
+
+    /// Half-open pixel range from the first to the last black pixel in a row.
+    func blackRun(row: Int) -> Range<Int>? {
+        let black = (0..<width).filter { isBlack(x: $0, y: row) }
+        guard let first = black.first, let last = black.last else { return nil }
+        return first..<(last + 1)
     }
 }
 
