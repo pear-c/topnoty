@@ -11,16 +11,18 @@ macOS 14 이상 · Apple Silicon / Intel 둘 다 됩니다.
 개발자 계정이 없어 Apple 공증을 받지 않았습니다. 그래서 처음 한 번은 직접 열기를 허락해야 합니다.
 
 1. [Releases](https://github.com/pear-c/topnoty/releases) 에서 `TopNoty-x.y.z.zip` 을 받아 풉니다.
-2. `TopNoty.app` 을 `/Applications` 로 옮깁니다. (Claude Code hook 이 이 경로를 가리키니 먼저 옮기세요.)
-3. 터미널에서 격리 속성을 지웁니다.
+2. 옮기기 전에, 압축을 푼 자리에서 격리 속성부터 지웁니다.
 
    ```sh
-   xattr -dr com.apple.quarantine /Applications/TopNoty.app
+   xattr -dr com.apple.quarantine ~/Downloads/TopNoty.app
    ```
 
-   번들 안의 `topnoty-hook` 이 격리 상태면 Claude Code 가 hook 을 부를 때마다 macOS 가 차단하고 경고 창을 띄웁니다.
+   번들 안의 `topnoty-hook` 이 격리 상태면 Claude Code 가 hook 을 부를 때마다 macOS 가 차단하고 경고 창을 띄웁니다. hook 을 이미 설치했다면 격리된 앱이 `/Applications` 에 들어가는 순간부터 그 창이 뜰 수 있으니 이 순서를 지키세요.
    격리 속성이 남아 있으면 설정 창이 설치를 막고 같은 명령을 알려 줍니다.
+3. `TopNoty.app` 을 `/Applications` 로 옮깁니다. (Claude Code hook 이 이 경로를 가리킵니다.)
 4. 앱을 엽니다.
+
+업데이트할 때도 같습니다. 메뉴 막대에서 TopNoty 를 종료하고, 새 앱의 격리 속성을 지운 뒤 `/Applications` 의 앱과 바꿉니다. hook 은 다시 설치하지 않아도 됩니다.
 
 대안으로 앱을 열었을 때 뜨는 경고를 닫고 **시스템 설정 → 개인정보 보호 및 보안** 아래쪽 보안 항목의 **그래도 열기** 를 눌러도 됩니다. 암호나 Touch ID 로 확인합니다.
 
