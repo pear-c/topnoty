@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Claude Code 패널</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 580px; height: 168px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif; display: flex; gap: 12px">
+
+<div style="width: 380px; height: 168px; box-sizing: border-box; padding: 14px; border-radius: 14px; background: #1C1C1E">
+
+<sc-if value="{{ pending }}" hint-placeholder-val="{{ true }}">
+<div style="height: 140px; display: flex; flex-direction: column; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="height: 18px; padding: 0 8px; border-radius: 9px; background: {{ accent }}; color: #111111; font-size: 11px; font-weight: 700; line-height: 18px">승인 요청</span>
+<span style="font-size: 12px; font-weight: 600">topnoty</span>
+<span style="flex: 1"></span>
+<span style="font-size: 11px; color: #8E8E93">방금</span>
+</div>
+<div style="padding: 10px 12px; border-radius: 10px; background: #000000; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; font-weight: 600; color: #8E8E93">Bash</span>
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">swift build -c release</span>
+</div>
+<div style="display: flex; gap: 8px">
+<button onClick="{{ allow }}" style="flex: 1; height: 32px; padding: 0; border: 0; border-radius: 10px; background: {{ accent }}; color: #111111; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">허용</button>
+<button onClick="{{ deny }}" style="flex: 1; height: 32px; padding: 0; border: 0; border-radius: 10px; background: #2C2C2E; color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">거부</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ decided }}" hint-placeholder-val="{{ false }}">
+<div style="height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+<span style="width: 32px; height: 32px; border-radius: 16px; background: #2C2C2E; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ allowed }}" hint-placeholder-val="{{ true }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3 7-7"></path></svg>
+</sc-if>
+<sc-if value="{{ denied }}" hint-placeholder-val="{{ false }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+</sc-if>
+</span>
+<span style="font-size: 14px; font-weight: 600">{{ decidedTitle }}</span>
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11px; color: #A1A1A6">topnoty · swift build -c release</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ none }}" hint-placeholder-val="{{ false }}">
+<div style="height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<span style="font-size: 13px; font-weight: 600">대기 중인 승인 요청이 없습니다</span>
+<span style="font-size: 12px; color: #A1A1A6">Claude Code 가 권한을 물으면 여기에 표시됩니다</span>
+</div>
+</sc-if>
+
+</div>
+
+<div style="width: 188px; height: 168px; display: flex; flex-direction: column; gap: 8px">
+<span style="height: 16px; font-size: 11px; font-weight: 600; color: #8E8E93; line-height: 16px">세션</span>
+<div style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; background: #1C1C1E; display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 4px; background: {{ accent }}"></span>
+<span style="flex: 1; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">topnoty</span>
+<span style="font-size: 11px; color: #A1A1A6">{{ mainStatus }}</span>
+</div>
+<div style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; background: #1C1C1E; display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #8E8E93; border-radius: 4px"></span>
+<span style="flex: 1; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">dotfiles</span>
+<span style="font-size: 11px; color: #A1A1A6">입력 대기</span>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8E64A","options":["#C8E64A","#FF9F0A","#64D2FF","#FF8FB1"]},"hasRequest":{"editor":"boolean","default":true},"decision":{"editor":null},"onResolve":{"editor":null},"$preview":{"width":580,"height":168}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props || {};
+    const s = this.state || {};
+    const hasRequest = p.hasRequest ?? true;
+    const decision = p.decision ?? s.decision ?? null;
+    const pending = hasRequest && !decision;
+    const resolve = (value) => () => {
+      if (p.onResolve) p.onResolve(value);
+      else this.setState({ decision: value });
+    };
+    return {
+      accent: p.accent ?? '#C8E64A',
+      pending,
+      decided: hasRequest && !!decision,
+      none: !hasRequest,
+      allowed: decision === 'allow',
+      denied: decision === 'deny',
+      decidedTitle: decision === 'allow' ? '허용했습니다' : '거부했습니다',
+      mainStatus: pending ? '승인 대기' : '실행 중',
+      allow: resolve('allow'),
+      deny: resolve('deny'),
+    };
+  }
+}
+</script>
+</body>
+</html>

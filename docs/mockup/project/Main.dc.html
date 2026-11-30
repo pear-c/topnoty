@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>TopNoty 프로토타입</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#A1A1A6}a:hover{color:#FFFFFF}
+@keyframes topnoty-eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes topnoty-in{from{opacity:0}to{opacity:1}}
+@keyframes topnoty-pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 560px; position: relative; overflow: hidden; background: #3A4656; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif">
+
+<div style="position: absolute; top: 0; left: 0; right: 0; height: {{ barH }}; box-sizing: border-box; padding: 0 18px; background: #2A333F; color: #E8EAED; font-size: 13px; display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; gap: 18px">
+<span style="font-weight: 700">Finder</span>
+<span>파일</span>
+<span>편집</span>
+<span>보기</span>
+<span>이동</span>
+<span>윈도우</span>
+</div>
+<div>11월 30일 (월) 오후 2:37</div>
+</div>
+
+<sc-if value="{{ dragging }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 770px; top: 148px; padding: 10px 14px; border-radius: 10px; background: #F4F5F7; color: #1D1D1F; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; transform: rotate(-4deg); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35)">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.8h5l3 3v9.4H4z"></path><path d="M9 1.8v3h3"></path></svg>
+<span>plan-review.pdf</span>
+</div>
+</sc-if>
+
+<div onMouseEnter="{{ open }}" onMouseLeave="{{ close }}" style="position: absolute; top: 0; left: 50%; width: {{ w }}; height: {{ h }}; margin-left: {{ ml }}; transition: width 340ms cubic-bezier(.2,.85,.25,1.06), height 340ms cubic-bezier(.2,.85,.25,1.06), margin-left 340ms cubic-bezier(.2,.85,.25,1.06)">
+<div aria-hidden="true" style="position: absolute; top: 0; left: -8px; width: 8px; height: 8px; background: radial-gradient(circle at 0 100%, transparent 7.5px, #000000 8px)"></div>
+<div aria-hidden="true" style="position: absolute; top: 0; right: -8px; width: 8px; height: 8px; background: radial-gradient(circle at 100% 100%, transparent 7.5px, #000000 8px)"></div>
+
+<div style="position: absolute; inset: 0; overflow: hidden; background: #000000; border-radius: 0 0 {{ r }} {{ r }}; box-shadow: {{ ring }}; transition: border-radius 340ms ease">
+
+<sc-if value="{{ collapsed }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ open }}" aria-label="노치 펼치기" style="position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; color: #FFFFFF; font: inherit; cursor: pointer; animation: topnoty-in 200ms ease both">
+<sc-if value="{{ livePlaying }}" hint-placeholder-val="{{ true }}">
+<span style="position: absolute; inset: 0; padding: 0 12px; display: flex; align-items: center; justify-content: space-between">
+<span style="width: 20px; height: 20px; border-radius: 6px; background: #1C1C1E; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5V3.5l7-1.5v9"></path><circle cx="4.5" cy="12.5" r="1.5"></circle><circle cx="11.5" cy="11" r="1.5"></circle></svg>
+</span>
+<span aria-hidden="true" style="height: 14px; display: flex; align-items: flex-end; gap: 2px">
+<span style="width: 3px; height: 14px; border-radius: 2px; background: {{ accent }}; transform-origin: bottom; animation: {{ eqAnim }}; animation-delay: -100ms"></span>
+<span style="width: 3px; height: 14px; border-radius: 2px; background: {{ accent }}; transform-origin: bottom; animation: {{ eqAnim }}; animation-delay: -450ms"></span>
+<span style="width: 3px; height: 14px; border-radius: 2px; background: {{ accent }}; transform-origin: bottom; animation: {{ eqAnim }}; animation-delay: -250ms"></span>
+<span style="width: 3px; height: 14px; border-radius: 2px; background: {{ accent }}; transform-origin: bottom; animation: {{ eqAnim }}; animation-delay: -600ms"></span>
+</span>
+</span>
+</sc-if>
+<sc-if value="{{ liveApproval }}" hint-placeholder-val="{{ false }}">
+<span style="position: absolute; inset: 0; padding: 0 10px 0 12px; display: flex; align-items: center; justify-content: space-between">
+<span style="width: 20px; height: 20px; border-radius: 6px; background: #1C1C1E; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l3 3-3 3"></path><path d="M8.5 11.5H13"></path></svg>
+</span>
+<span style="height: 18px; padding: 0 8px; border-radius: 9px; background: {{ accent }}; color: #111111; font-size: 11px; font-weight: 700; line-height: 18px; animation: topnoty-pulse 1600ms ease-in-out infinite">승인 1</span>
+</span>
+</sc-if>
+<sc-if value="{{ liveDrag }}" hint-placeholder-val="{{ false }}">
+<span style="position: absolute; inset: 0; padding: 0 12px; display: flex; align-items: center; justify-content: space-between">
+<span style="width: 20px; height: 20px; border-radius: 6px; background: #1C1C1E; color: {{ accent }}; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5l1.8-6h8.4l1.8 6v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"></path><path d="M2 9.5h3.5l.8 1.5h3.4l.8-1.5H14"></path></svg>
+</span>
+<span style="font-size: 11px; font-weight: 700; color: {{ accent }}">놓기</span>
+</span>
+</sc-if>
+</button>
+</sc-if>
+
+<sc-if value="{{ expanded }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; top: 0; left: 50%; width: 620px; margin-left: -310px; animation: topnoty-in 240ms ease 90ms both">
+<div style="height: {{ barH }}; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; gap: 4px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+<button onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="height: 22px; padding: 0 10px; border: 0; border-radius: 11px; background: {{ t.bg }}; color: {{ t.fg }}; font-family: inherit; font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer">
+<span>{{ t.label }}</span>
+<sc-if value="{{ t.badge }}" hint-placeholder-val="{{ false }}">
+<span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: {{ t.dotColor }}"></span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 4px">
+<button onClick="{{ togglePin }}" aria-label="펼친 상태로 고정" aria-pressed="{{ pinned }}" style="width: 28px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: {{ pinBg }}; color: {{ pinFg }}; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h4l-.5 4.5 2 2.5h-7l2-2.5z"></path><path d="M8 9v5"></path></svg>
+</button>
+<a href="Settings.dc.html" aria-label="설정 열기" style="width: 28px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h7M12 5h2M2 11h2M7 11h7"></path><circle cx="10.5" cy="5" r="1.5"></circle><circle cx="5.5" cy="11" r="1.5"></circle></svg>
+</a>
+</div>
+</div>
+<div style="padding: 6px 20px 14px">
+<sc-if value="{{ showPlayer }}" hint-placeholder-val="{{ true }}">
+<dc-import name="PanelPlayer" accent="{{ accent }}" playing="{{ playing }}" empty="{{ noMedia }}" on-toggle="{{ toggle }}" hint-size="580px,168px"></dc-import>
+</sc-if>
+<sc-if value="{{ showTray }}" hint-placeholder-val="{{ false }}">
+<dc-import name="PanelTray" accent="{{ accent }}" drop-active="{{ dragging }}" hint-size="580px,168px"></dc-import>
+</sc-if>
+<sc-if value="{{ showClaude }}" hint-placeholder-val="{{ false }}">
+<dc-import name="PanelClaude" accent="{{ accent }}" has-request="{{ hasRequest }}" decision="{{ decision }}" on-resolve="{{ resolve }}" hint-size="580px,168px"></dc-import>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scenario":{"editor":"enum","options":["재생 중","대기","승인 요청","파일 끌기"],"default":"재생 중"},"hasNotch":{"editor":"boolean","default":true},"accent":{"editor":"color","default":"#C8E64A","options":["#C8E64A","#FF9F0A","#64D2FF","#FF8FB1"]},"$preview":{"width":1280,"height":560}}'>
+class Component extends DCLogic {
+  componentWillUnmount() {
+    clearTimeout(this._closeTimer);
+  }
+  renderVals() {
+    const p = this.props || {};
+    const s = this.state || {};
+    const accent = p.accent ?? '#C8E64A';
+    const scenario = p.scenario ?? '재생 중';
+    const hasNotch = p.hasNotch ?? true;
+
+    const barH = hasNotch ? 32 : 24;
+    const baseW = hasNotch ? 185 : 160;
+    const dragging = scenario === '파일 끌기';
+    const hasRequest = scenario === '승인 요청';
+    const noMedia = scenario === '대기';
+    const playing = noMedia ? false : (s.playing ?? true);
+    const decision = s.decision ?? null;
+    const pending = hasRequest && !decision;
+    const pinned = !!s.pinned;
+    const expanded = !!s.hover || pinned;
+
+    const fallbackTab = hasRequest ? 'claude' : 'player';
+    const tab = dragging ? 'tray' : (s.tab ?? fallbackTab);
+    const kind = dragging ? 'drag' : pending ? 'approval' : noMedia ? 'idle' : 'playing';
+    const w = expanded ? 620 : (kind === 'idle' ? baseW : baseW + 116);
+    const h = expanded ? barH + 188 : barH;
+
+    const tabs = [['player', '재생'], ['tray', '트레이'], ['claude', 'Claude']].map(([id, label]) => ({
+      label,
+      pressed: tab === id,
+      bg: tab === id ? '#2C2C2E' : 'transparent',
+      fg: tab === id ? '#FFFFFF' : '#A1A1A6',
+      badge: id === 'claude' && pending,
+      dotColor: accent,
+      pick: () => this.setState({ tab: id }),
+    }));
+
+    return {
+      accent, tabs, dragging, hasRequest, noMedia, playing, decision, pinned, expanded,
+      collapsed: !expanded,
+      barH: barH + 'px',
+      w: w + 'px',
+      ml: (-w / 2) + 'px',
+      h: h + 'px',
+      r: expanded ? '24px' : (hasNotch ? '10px' : '8px'),
+      ring: dragging && !expanded ? 'inset 0 -2px 0 0 ' + accent : 'none',
+      livePlaying: kind === 'playing',
+      liveApproval: kind === 'approval',
+      liveDrag: kind === 'drag',
+      eqAnim: playing ? 'topnoty-eq 900ms ease-in-out infinite' : 'none',
+      showPlayer: tab === 'player',
+      showTray: tab === 'tray',
+      showClaude: tab === 'claude',
+      pinBg: pinned ? '#2C2C2E' : 'transparent',
+      pinFg: pinned ? '#FFFFFF' : '#A1A1A6',
+      open: () => { clearTimeout(this._closeTimer); this.setState({ hover: true }); },
+      close: () => {
+        clearTimeout(this._closeTimer);
+        this._closeTimer = setTimeout(() => this.setState({ hover: false }), 260);
+      },
+      toggle: () => this.setState({ playing: !playing }),
+      togglePin: () => this.setState({ pinned: !pinned }),
+      resolve: (d) => this.setState({ decision: d }),
+    };
+  }
+}
+</script>
+</body>
+</html>

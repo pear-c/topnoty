@@ -1,0 +1,223 @@
+# TopNoty 아키텍처
+
+MacBook 노치를 작은 제어 화면으로 쓰는 macOS 앱. v0.1 범위는 노치 창, 재생 정보, 파일 트레이, Claude Code 승인이다.
+
+화면 규격은 [UI-SPEC.md](UI-SPEC.md), 픽셀 정본은 [mockup/project/](mockup/project/) 의 `.dc.html` 이다.
+
+## 전제
+
+| 항목 | 값 |
+|---|---|
+| 최소 macOS | 14 |
+| 언어 | Swift 6 (language mode 6) · SwiftUI + AppKit |
+| 빌드 | SwiftPM 만 사용. Xcode 프로젝트 없음 |
+| 테스트 | Swift Testing. XCTest 는 쓰지 않는다 |
+| 외부 의존성 | SwiftPM 의존성 0개. 번들 자원으로 [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) (BSD-3-Clause) 1개 |
+| 배포 | ad-hoc 서명한 `.app` 을 zip 으로 GitHub Release 에 올린다. sandbox 없음 |
+| 네트워크 | 앱은 외부 네트워크 통신을 하지 않는다 |
+
+Command Line Tools 만 있는 환경에서는 `swift test` 가 Swift Testing 매크로 플러그인을 찾지 못한다. `scripts/test.sh` 가 플러그인 경로를 넘겨 실행한다.
+
+## 모듈
+
+```
+Sources/
+├── TopNotyCore/        계약(NotchModule · LiveActivity) · 디자인 토큰 · 설정 저장소
+├── NotchShell/      NSPanel · 화면 geometry · 펼침 상태 기계 · 노치 모양과 탭 프레임
+├── NowPlaying/      mediaremote-adapter 프로세스 · 재생 상태 · 재생 패널
+├── Tray/            파일 보관함 · drag 감지 · AirDrop · 트레이 패널
+├── ClaudeProtocol/  앱과 hook 이 주고받는 메시지 · 소켓 경로
+├── ClaudeBridge/    소켓 서버 · 승인 큐 · 세션 목록 · hook 설치기 · Claude 패널
+├── topnoty-hook/       Claude Code hook 이 실행하는 CLI
+└── TopNoty/            AppDelegate · 모듈 조립 · 설정 창 · 메뉴 막대 항목
+```
+
+의존 방향은 한쪽이다.
+
+```mermaid
+graph TD
+  TopNoty --> NotchShell
+  TopNoty --> NowPlaying
+  TopNoty --> Tray
+  TopNoty --> ClaudeBridge
+  NotchShell --> TopNotyCore
+  NowPlaying --> TopNotyCore
+  Tray --> TopNotyCore
+  ClaudeBridge --> TopNotyCore
+  ClaudeBridge --> ClaudeProtocol
+  Hook[topnoty-hook] --> ClaudeProtocol
+```
+
+기능 모듈(NowPlaying · Tray · ClaudeBridge)은 서로를 모르고 NotchShell 도 모른다. NotchShell 은 `NotchModule` 프로토콜만 안다.
+
+## 계약 (TopNotyCore)
+
+```swift
+public enum ModuleID: String, Sendable, CaseIterable { case player, tray, claude }
+
+public struct LiveActivity: Identifiable {
+    public let id: ModuleID
+    public let priority: Int      // 큰 값이 접힌 노치를 차지한다
+    public let leading: AnyView   // 20×20
+    public let trailing: AnyView  // 높이 18 이하
+    public let showsRing: Bool    // 아래 2px 강조선
+}
+
+@MainActor
+public protocol NotchModule: AnyObject, Observable {
+    var id: ModuleID { get }
+    var title: String { get }
+    var hasBadge: Bool { get }
+    var liveActivity: LiveActivity? { get }
+    func makePanel() -> AnyView   // 580×168
+    func start() async
+    func stop()
+}
+```
+
+| live activity | priority |
+|---|---|
+| 파일 끌어오는 중 (Tray) | 300 |
+| 승인 대기 (ClaudeBridge) | 200 |
+| 재생 중 (NowPlaying) | 100 |
+
+`TopNotySettings` 는 `UserDefaults` 를 감싼 `@Observable` 저장소다: 로그인 시 실행, 펼치는 방법(hover · click), 표시할 화면(all · builtInOnly), 켠 모듈, 강조 색.
+
+## NotchShell
+
+### 창
+
+- 화면마다 `NSPanel` 하나. `[.borderless, .nonactivatingPanel]`, level 은 `.mainMenu + 3`, `collectionBehavior` 는 `[.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]`.
+- `constrainFrameRect(_:to:)` 를 재정의해 프레임을 그대로 돌려준다. 재정의하지 않으면 AppKit 이 창을 메뉴 막대 아래로 밀어낸다.
+- 창 프레임은 펼친 최대 크기로 고정하고 모양만 SwiftUI 로 애니메이션한다. 창 프레임을 애니메이션하면 끊긴다.
+- 보이는 모양 밖은 클릭이 통과해야 한다. 포인터가 보이는 사각형 안에 있을 때만 `ignoresMouseEvents = false` 로 둔다.
+
+### 화면 geometry
+
+`ScreenGeometry` 는 순수 함수다. 입력은 화면 프레임, `safeAreaInsets.top`, `auxiliaryTopLeftArea` · `auxiliaryTopRightArea` 의 폭이다.
+
+| 화면 | 판별 | 접힌 기본 크기 |
+|---|---|---|
+| 노치 있음 | `safeAreaInsets.top > 0` | 폭 = 화면 폭 − 좌 보조 영역 − 우 보조 영역, 높이 = `safeAreaInsets.top` |
+| 노치 없음 | 그 밖 | 160 × 24 가상 노치 |
+
+실측(2026-11-30, MacBook Pro 14", `NSScreen` 조회): 화면 1512 × 982, `safeAreaInsets.top` 32, 좌 663, 우 664 → 노치 185 × 32. 외장 화면은 메뉴 막대 높이가 30 과 0 으로 제각각이라 가상 노치 높이는 메뉴 막대와 무관하게 24 로 고정한다.
+
+화면 구성이 바뀌면(`NSApplication.didChangeScreenParametersNotification`) 패널을 다시 만든다.
+
+### 펼침 상태 기계
+
+`NotchStateMachine` 은 순수 reducer 다. 타이머 같은 효과는 컨트롤러가 실행한다.
+
+| 상태 | 설명 |
+|---|---|
+| `collapsed` | 가장 높은 priority 의 live activity 를 보여 준다. 없으면 기본 크기 |
+| `expanded(tab)` | 탭 줄과 패널 |
+
+| 이벤트 | 전이 |
+|---|---|
+| 포인터 진입 (hover 모드) | 80ms 뒤 `expanded` |
+| 클릭 (click 모드, 접힌 상태) | `expanded` |
+| 포인터 이탈 | 고정이 아니면 260ms 뒤 `collapsed`. 그 안에 다시 들어오면 취소 |
+| 탭 선택 | `expanded(선택한 탭)` |
+| 고정 켜기·끄기 | 고정 중에는 이탈해도 접지 않는다 |
+
+펼칠 때 여는 탭은 가장 높은 priority 의 live activity 를 가진 모듈이고, 없으면 마지막에 본 탭이다.
+
+포인터 추적은 `NSEvent` global · local monitor 로 한다. 대상 이벤트는 `mouseMoved` 와 `leftMouseDragged` 다. accessory 앱은 다른 앱이 앞에 있을 때 SwiftUI `.onHover` 를 받지 못하고, drag 중에는 `mouseMoved` 가 오지 않는다.
+
+## NowPlaying
+
+macOS 15.4 부터 `mediaremoted` 가 호출자의 entitlement 를 검사해 MediaRemote private API 를 직접 부를 수 없다. mediaremote-adapter 는 Apple 서명이 있는 `/usr/bin/perl` 안에서 helper framework 를 올려 이 검사를 통과한다.
+
+- 앱은 framework 를 링크하지 않는다. `/usr/bin/perl <mediaremote-adapter.pl> <MediaRemoteAdapter.framework> stream --no-diff` 를 자식 프로세스로 띄우고 stdout 의 JSON 줄을 읽는다.
+- 한 줄은 `{"type":"data","diff":false,"payload":{…}}` 이다. 쓰는 필드는 `title` · `artist` · `album` · `artworkData` · `duration` · `elapsedTime` · `timestamp` · `playbackRate` · `playing` · `bundleIdentifier` 다.
+- 제어는 `send <command id>` 와 `seek <마이크로초>` 를 한 번씩 실행한다. 보낼 수 있는 명령은 payload 의 `supportedCommands` 에서 확인한다.
+- 경과 시간은 `elapsedTime + (지금 − timestamp) × playbackRate` 로 보간한다. 1초 tick 은 펼친 상태에서 재생 중일 때만 돈다.
+- 자식 프로세스가 0 이 아닌 코드로 끝나면 바로 다시 띄우지 않는다. 2초 · 8초 · 30초 간격으로 세 번까지 시도하고 그 뒤에는 «재생 정보를 가져올 수 없습니다» 상태로 둔다.
+- 일시정지하면 live activity 를 10초 유지한 뒤 내린다.
+
+adapter 는 고정한 커밋에서 `scripts/build-adapter.sh` 로 빌드하고 `TopNoty.app/Contents/Resources/` 에 넣는다. 고정한 커밋 SHA 는 그 스크립트에 둔다.
+
+## Tray
+
+- `TrayStore` 는 파일을 복사하지 않고 bookmark 로 참조한다. 목록은 `~/Library/Application Support/TopNoty/tray.json` 에 저장한다. 최대 20개.
+- 받는 것은 파일 URL 뿐이다.
+- drag 감지: `leftMouseDragged` 가 오는 동안 `NSPasteboard(name: .drag)` 의 `changeCount` 가 바뀌고 파일 URL 이 있으면 «파일 끌어오는 중» live activity 를 올린다. `leftMouseUp` 에서 내린다.
+- 밖으로 끌어내면 원본 URL 을 넘긴다. 항목은 사용자가 지울 때까지 남는다.
+- AirDrop 은 `NSSharingService(named: .sendViaAirDrop)` 로 보관함 전체를 보낸다.
+
+## ClaudeBridge
+
+Claude Code 의 [`PermissionRequest` hook](https://code.claude.com/docs/en/hooks) 으로 승인 요청을 받아 노치에서 허용·거부한다.
+
+```mermaid
+sequenceDiagram
+  participant CC as Claude Code
+  participant H as topnoty-hook
+  participant B as ClaudeBridge (TopNoty.app)
+  CC->>H: PermissionRequest (stdin JSON)
+  H->>B: Unix 소켓 · permission 요청
+  B-->>H: allow · deny · pass
+  H-->>CC: hookSpecificOutput.decision (pass 면 출력 없음)
+```
+
+### hook
+
+| 이벤트 | 용도 | topnoty-hook 동작 |
+|---|---|---|
+| `PermissionRequest` | 승인 요청 | 응답을 기다린다 |
+| `SessionStart` · `UserPromptSubmit` · `Stop` · `SessionEnd` | 세션 목록(실행 중 · 입력 대기) | 보내고 바로 끝낸다 |
+
+`topnoty-hook` 은 어떤 실패에도 Claude Code 를 막지 않는다. 앱이 꺼져 있거나, 소켓 연결이 실패하거나, 대기 시간이 지나면 출력 없이 종료 코드 0 으로 끝나고 Claude Code 는 평소의 승인 창을 띄운다.
+
+허용 응답은 다음과 같다. 거부는 `behavior` 가 `"deny"` 다.
+
+```json
+{ "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": { "behavior": "allow" } } }
+```
+
+### 소켓
+
+- 경로는 `~/Library/Application Support/TopNoty/bridge.sock`. 디렉터리 0700, 소켓 0600.
+- 연결을 받으면 `LOCAL_PEERCRED` 로 상대 uid 가 자신과 같은지 확인한다.
+- 메시지는 줄 단위 JSON 이다.
+
+```json
+{ "v": 1, "kind": "permission", "id": "<uuid>", "payload": { "…hook stdin 그대로…" } }
+{ "v": 1, "id": "<uuid>", "decision": "allow" }
+```
+
+### 보안 불변식
+
+1. 노치에서 내리는 결정은 그 요청 하나의 allow · deny 뿐이다. `updatedPermissions` 와 `updatedInput` 을 쓰지 않는다.
+2. `tool_input` 을 로그나 파일에 남기지 않는다. 화면에는 도구 이름과 요약 한 줄만 보여 준다.
+3. hook 설치는 설정 창의 버튼으로만 한다. 설치기는 `~/.claude/settings.json` 을 고치기 전에 사본을 남기고, 자기 항목만 더하거나 뺀다.
+4. 테스트는 실제 `~/.claude/settings.json` 을 읽거나 쓰지 않는다. 설치기는 대상 경로를 인자로 받는다.
+
+## TopNoty (앱)
+
+- `LSUIElement` accessory 앱. Dock 아이콘이 없고 메뉴 막대 항목에서 설정과 종료를 연다.
+- 설정에서 켠 모듈만 만들어 `NotchShell` 에 넘긴다.
+- 로그인 시 실행은 `SMAppService.mainApp` 으로 등록한다.
+
+## 빌드와 배포
+
+| 단계 | 명령 |
+|---|---|
+| 빌드 | `swift build` |
+| 테스트 | `scripts/test.sh` |
+| lint | `swift format lint --strict --recursive Sources Tests` |
+| 번들 | `scripts/bundle.sh` → `.build/TopNoty.app` → `codesign --force --deep -s -` → zip |
+| 릴리스 | 태그 `v*` push → GitHub Actions 가 번들을 만들어 Release 에 올린다 |
+
+번들 구조:
+
+```
+TopNoty.app/Contents/
+├── Info.plist
+├── MacOS/{TopNoty, topnoty-hook}
+└── Resources/{MediaRemoteAdapter.framework, mediaremote-adapter.pl}
+```
+
+ad-hoc 서명은 빌드마다 서명 식별자가 달라진다. 권한을 요구하는 기능을 추가하면 업데이트 때마다 사용자가 권한을 다시 줘야 한다. v0.1 의 기능은 손쉬운 사용 · 화면 기록 권한을 쓰지 않는다.

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>트레이 패널</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 580px; height: 168px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif; display: flex; gap: 12px">
+
+<div style="width: 412px; height: 168px; display: flex; flex-direction: column; gap: 10px">
+<div style="height: 16px; display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: #8E8E93">
+<span>보관함</span>
+<span>{{ countLabel }}</span>
+</div>
+
+<sc-if value="{{ hasFiles }}" hint-placeholder-val="{{ true }}">
+<div style="height: 142px; display: flex; gap: 10px">
+<sc-for list="{{ files }}" as="f" hint-placeholder-count="3">
+<div style="position: relative; width: 124px; height: 142px; box-sizing: border-box; padding: 12px; border-radius: 14px; background: #1C1C1E; display: flex; flex-direction: column; justify-content: space-between">
+<div style="width: 36px; height: 36px; border-radius: 10px; background: #2C2C2E; color: {{ f.accent }}; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ f.isDoc }}" hint-placeholder-val="{{ true }}">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.8h5l3 3v9.4H4z"></path><path d="M9 1.8v3h3"></path></svg>
+</sc-if>
+<sc-if value="{{ f.isImage }}" hint-placeholder-val="{{ false }}">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10" rx="1.5"></rect><path d="M2 11l3.5-3.5 3 3 2-2L14 12"></path><circle cx="10.5" cy="6" r="1"></circle></svg>
+</sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ f.name }}</span>
+<span style="font-size: 11px; color: #8E8E93">{{ f.meta }}</span>
+</div>
+<button onClick="{{ f.remove }}" aria-label="{{ f.removeLabel }}" style="position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 11px; background: #2C2C2E; color: #A1A1A6; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ noFiles }}" hint-placeholder-val="{{ false }}">
+<div style="height: 142px; border-radius: 14px; background: #1C1C1E; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<span style="font-size: 13px; font-weight: 600">보관한 파일이 없습니다</span>
+<span style="font-size: 12px; color: #A1A1A6">파일을 노치로 끌어다 놓으세요</span>
+</div>
+</sc-if>
+</div>
+
+<div style="width: 156px; height: 168px; display: flex; flex-direction: column; gap: 8px">
+<div style="flex: 1; box-sizing: border-box; border: 1.5px dashed {{ dropBorder }}; border-radius: 14px; background: {{ dropBg }}; color: {{ dropFg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5l1.8-6h8.4l1.8 6v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"></path><path d="M2 9.5h3.5l.8 1.5h3.4l.8-1.5H14"></path></svg>
+<span style="font-size: 12px; font-weight: 600">{{ dropText }}</span>
+</div>
+<button style="height: 40px; padding: 0; border: 0; border-radius: 12px; background: #1C1C1E; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="10.5" r="1.2"></circle><path d="M5.2 8a4 4 0 0 1 5.6 0"></path><path d="M3.2 6a6.8 6.8 0 0 1 9.6 0"></path></svg>
+<span>AirDrop 으로 보내기</span>
+</button>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8E64A","options":["#C8E64A","#FF9F0A","#64D2FF","#FF8FB1"]},"dropActive":{"editor":"boolean","default":false},"$preview":{"width":580,"height":168}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props || {};
+    const s = this.state || {};
+    const accent = p.accent ?? '#C8E64A';
+    const dropActive = p.dropActive ?? false;
+    const removed = s.removed || [];
+    const samples = [
+      { id: 'pdf', name: 'plan-review.pdf', meta: 'PDF · 1.2MB', isImage: false },
+      { id: 'png', name: 'screenshot.png', meta: 'PNG · 840KB', isImage: true },
+      { id: 'md', name: 'notes.md', meta: 'Markdown · 4KB', isImage: false },
+    ];
+    const files = samples
+      .filter((f) => !removed.includes(f.id))
+      .map((f) => ({
+        ...f,
+        accent,
+        isDoc: !f.isImage,
+        removeLabel: f.name + ' 빼기',
+        remove: () => this.setState({ removed: removed.concat(f.id) }),
+      }));
+    return {
+      files,
+      hasFiles: files.length > 0,
+      noFiles: files.length === 0,
+      countLabel: files.length + '개',
+      dropBorder: dropActive ? accent : '#48484A',
+      dropBg: dropActive ? accent + '26' : 'transparent',
+      dropFg: dropActive ? accent : '#A1A1A6',
+      dropText: dropActive ? '놓아서 보관' : '여기에 놓기',
+    };
+  }
+}
+</script>
+</body>
+</html>

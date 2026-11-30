@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>TopNoty 설정</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 560px; height: 472px; box-sizing: border-box; background: #1E1E20; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif; font-size: 13px">
+
+<div style="height: 40px; display: flex; align-items: center; justify-content: center; font-weight: 600; border-bottom: 1px solid #3A3A3D; box-sizing: border-box">TopNoty 설정</div>
+
+<div style="padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 14px">
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="height: 16px; font-size: 11px; font-weight: 600; color: #A1A1A6">일반</span>
+<div style="border-radius: 10px; background: #2A2A2D">
+<label style="height: 40px; box-sizing: border-box; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; cursor: pointer">
+<span>로그인 시 실행</span>
+<input type="checkbox" checked="{{ login }}" onChange="{{ toggleLogin }}" style="width: 18px; height: 18px; margin: 0; accent-color: {{ accent }}">
+</label>
+<div style="height: 40px; box-sizing: border-box; padding: 0 14px; border-top: 1px solid #3A3A3D; display: flex; align-items: center; justify-content: space-between">
+<label for="topnoty-open-mode">펼치는 방법</label>
+<select id="topnoty-open-mode" style="height: 26px; padding: 0 8px; border: 1px solid #48484A; border-radius: 8px; background: #1E1E20; color: #FFFFFF; font-family: inherit; font-size: 12px">
+<option>마우스를 올리면</option>
+<option>클릭하면</option>
+</select>
+</div>
+<div style="height: 40px; box-sizing: border-box; padding: 0 14px; border-top: 1px solid #3A3A3D; display: flex; align-items: center; justify-content: space-between">
+<label for="topnoty-screens">표시할 화면</label>
+<select id="topnoty-screens" style="height: 26px; padding: 0 8px; border: 1px solid #48484A; border-radius: 8px; background: #1E1E20; color: #FFFFFF; font-family: inherit; font-size: 12px">
+<option>모든 화면</option>
+<option>내장 디스플레이만</option>
+</select>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="height: 16px; font-size: 11px; font-weight: 600; color: #A1A1A6">모듈</span>
+<div style="border-radius: 10px; background: #2A2A2D">
+<sc-for list="{{ modules }}" as="m" hint-placeholder-count="3">
+<label style="height: 40px; box-sizing: border-box; padding: 0 14px; border-bottom: 1px solid #3A3A3D; display: flex; align-items: center; justify-content: space-between; cursor: pointer">
+<span>{{ m.label }}</span>
+<input type="checkbox" checked="{{ m.on }}" onChange="{{ m.toggle }}" style="width: 18px; height: 18px; margin: 0; accent-color: {{ m.accent }}">
+</label>
+</sc-for>
+<div style="height: 40px; box-sizing: border-box; padding: 0 14px; display: flex; align-items: center; gap: 10px">
+<span style="flex: 1">Claude Code hook</span>
+<span style="font-size: 12px; color: #A1A1A6">설치됨 · ~/.claude/settings.json</span>
+<button style="height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: #3A3A3D; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">다시 설치</button>
+</div>
+</div>
+</div>
+
+<div style="height: 40px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; background: #2A2A2D; display: flex; align-items: center; justify-content: space-between">
+<span>버전 0.1.0</span>
+<a href="#" style="font-size: 12px; font-weight: 600; color: {{ accent }}">릴리스 페이지 열기</a>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8E64A","options":["#C8E64A","#FF9F0A","#64D2FF","#FF8FB1"]},"$preview":{"width":560,"height":472}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props || {};
+    const s = this.state || {};
+    const accent = p.accent ?? '#C8E64A';
+    const off = s.off || [];
+    const login = s.login ?? true;
+    const modules = [['player', '재생 정보'], ['tray', '파일 트레이'], ['claude', 'Claude Code 승인']].map(([id, label]) => ({
+      label,
+      accent,
+      on: !off.includes(id),
+      toggle: () => this.setState({ off: off.includes(id) ? off.filter((x) => x !== id) : off.concat(id) }),
+    }));
+    return {
+      accent,
+      modules,
+      login,
+      toggleLogin: () => this.setState({ login: !login }),
+    };
+  }
+}
+</script>
+</body>
+</html>
