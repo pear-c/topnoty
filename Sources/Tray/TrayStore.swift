@@ -85,7 +85,10 @@ public final class TrayStore {
         var urls: [UUID: URL] = [:]
         var seen = Set<String>()
         for var item in snapshot.items.prefix(Self.maxItems) {
-            guard let url = resolve(item), seen.insert(url.path).inserted else { continue }
+            guard let resolvedItem = resolve(item), seen.insert(resolvedItem.url.path).inserted
+            else { continue }
+            let url = resolvedItem.url
+            item = resolvedItem.item
             item.refresh(from: url)
             kept.append(item)
             urls[item.id] = url
@@ -112,16 +115,25 @@ public final class TrayStore {
 
     private func quarantineCorruptFile(_ error: Error) {
         let backup = fileURL.deletingLastPathComponent().appendingPathComponent("tray.corrupt.json")
-        try? FileManager.default.removeItem(at: backup)
-        try? FileManager.default.moveItem(at: fileURL, to: backup)
+        do {
+            if FileManager.default.fileExists(atPath: backup.path) {
+                try FileManager.default.removeItem(at: backup)
+            }
+            try FileManager.default.moveItem(at: fileURL, to: backup)
+        } catch {
+            Self.logger.error(
+                "quarantine failed: \(backup.lastPathComponent, privacy: .public) \(error.localizedDescription, privacy: .public)"
+            )
+        }
         items = []
         resolved = [:]
         lastError = "보관함 파일이 손상되어 비웠습니다"
         Self.logger.error("decode failed: \(error.localizedDescription, privacy: .public)")
     }
 
-    private func resolve(_ item: TrayItem) -> URL? {
+    private func resolve(_ item: TrayItem) -> (url: URL, item: TrayItem)? {
         var isStale = false
+        // 원본이 사라지면 resolve 가 던진다. 그 항목은 오류가 아니라 제외 대상이다.
         guard
             let url = try? URL(
                 resolvingBookmarkData: item.bookmark,
@@ -134,7 +146,21 @@ public final class TrayStore {
         guard FileManager.default.fileExists(atPath: standardized.path),
             !standardized.pathComponents.contains(".Trash")
         else { return nil }
-        return standardized
+        return (standardized, Self.renewed(item, at: standardized, isStale: isStale))
+    }
+
+    /// stale bookmark 는 같은 id 로 새 bookmark 를 만든 항목으로 바꾼다. 실패하면 기존 항목을 쓴다.
+    static func renewed(_ item: TrayItem, at url: URL, isStale: Bool) -> TrayItem {
+        guard isStale else { return item }
+        do {
+            return TrayItem(
+                id: item.id, bookmark: try url.bookmarkData(), url: url, addedAt: item.addedAt)
+        } catch {
+            logger.error(
+                "bookmark renew failed: \(url.lastPathComponent, privacy: .public) \(error.localizedDescription, privacy: .public)"
+            )
+            return item
+        }
     }
 
     private func save() {

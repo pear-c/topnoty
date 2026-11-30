@@ -1,6 +1,8 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
+import TopNotyCore
 
 @testable import Tray
 
@@ -104,6 +106,32 @@ import Testing
         #expect(
             FileManager.default.fileExists(
                 atPath: support.appendingPathComponent("tray.corrupt.json").path))
+    }
+
+    @Test func staleBookmarkIsRenewedWithSameIdentity() throws {
+        let file = try makeFile("a.txt")
+        let old = TrayItem(bookmark: Data([1, 2, 3]), url: file)
+        let renewed = TrayStore.renewed(old, at: file, isStale: true)
+        #expect(renewed.id == old.id)
+        #expect(renewed.addedAt == old.addedAt)
+        #expect(renewed.bookmark != old.bookmark)
+        var isStale = false
+        let resolved = try URL(
+            resolvingBookmarkData: renewed.bookmark, relativeTo: nil, bookmarkDataIsStale: &isStale)
+        #expect(resolved.standardizedFileURL.path == file.standardizedFileURL.path)
+        #expect(TrayStore.renewed(old, at: file, isStale: false) == old)
+    }
+
+    @Test func moduleReportsLiveActivityOnlyWhileFileDragging() {
+        let module = TrayModule(store: makeStore())
+        #expect(module.id == .tray)
+        #expect(module.liveActivity == nil)
+        module.applyFileDrag(true)
+        #expect(module.liveActivity?.priority == LiveActivityPriority.trayDrag)
+        #expect(module.liveActivity?.priority == 300)
+        #expect(module.liveActivity?.showsRing == true)
+        module.applyFileDrag(false)
+        #expect(module.liveActivity == nil)
     }
 
     @Test func airDropSymbolExists() {
