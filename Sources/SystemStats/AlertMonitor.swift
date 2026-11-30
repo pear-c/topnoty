@@ -100,6 +100,7 @@ public struct AlertMonitor: Sendable, Equatable {
 
     private func memoryActive(_ pressure: MemoryPressure, _ atLeast: MemoryPressure?) -> Bool {
         guard let atLeast else { return false }
+        if enteredAt[.memory] != nil { return pressure > .normal }
         return pressure >= atLeast
     }
 

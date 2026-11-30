@@ -115,6 +115,21 @@ import Testing
         #expect(monitor.active == [.memory])
     }
 
+    @Test func criticalSettingEntersAtCriticalButClearsOnlyAtNormal() {
+        var monitor = AlertMonitor()
+        let criticalOnly = AlertThresholds(
+            batteryBelow: nil, cpuAtLeast: nil, memoryAtLeast: .critical)
+        monitor.update(reading(pressure: .warning), thresholds: criticalOnly, at: 0)
+        #expect(monitor.active.isEmpty)
+        monitor.update(reading(pressure: .critical), thresholds: criticalOnly, at: 5)
+        #expect(monitor.active == [.memory])
+        monitor.update(reading(pressure: .warning), thresholds: criticalOnly, at: 10)
+        #expect(monitor.active == [.memory])
+        #expect(monitor.enteredAt[.memory] == 5)
+        monitor.update(reading(pressure: .normal), thresholds: criticalOnly, at: 15)
+        #expect(monitor.active.isEmpty)
+    }
+
     @Test func turningAThresholdOffClearsItsAlert() {
         var monitor = AlertMonitor()
         monitor.update(
