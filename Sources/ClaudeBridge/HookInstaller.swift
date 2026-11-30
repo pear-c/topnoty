@@ -52,51 +52,13 @@ public struct HookInstaller: Sendable {
         return try write(updated, replacing: current, now: now)
     }
 
-    private struct SettingsFile {
-        let value: JSONValue
-        let endsWithNewline: Bool
+    private func readSettings() throws -> SettingsFile.Snapshot? {
+        try SettingsFile(url: settingsURL).read()
     }
 
-    private func readSettings() throws -> SettingsFile? {
-        guard FileManager.default.fileExists(atPath: settingsURL.path(percentEncoded: false)) else {
-            return nil
-        }
-        let data = try Data(contentsOf: settingsURL)
-        guard let value = try? JSONValue.parse(data) else { throw HookSettingsError.notJSON }
-        return SettingsFile(value: value, endsWithNewline: data.last == UInt8(ascii: "\n"))
-    }
-
-    private func write(_ value: JSONValue, replacing current: SettingsFile?, now: Date) throws
-        -> HookInstallResult
+    private func write(_ value: JSONValue, replacing current: SettingsFile.Snapshot?, now: Date)
+        throws -> HookInstallResult
     {
-        if let current, current.value == value { return .unchanged }
-        let path = settingsURL.path(percentEncoded: false)
-        let backup = try current.map { _ in try makeBackup(now: now) }
-        let permissions = try? FileManager.default.attributesOfItem(atPath: path)[.posixPermissions]
-        let newline = (current?.endsWithNewline ?? true) ? "\n" : ""
-        try FileManager.default.createDirectory(
-            at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data((value.prettyText() + newline).utf8).write(to: settingsURL, options: .atomic)
-        if let permissions {
-            try FileManager.default.setAttributes(
-                [.posixPermissions: permissions], ofItemAtPath: path)
-        }
-        return .changed(backup: backup)
-    }
-
-    private func makeBackup(now: Date) throws -> URL {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let base = settingsURL.lastPathComponent + ".topnoty-backup-" + formatter.string(from: now)
-        let directory = settingsURL.deletingLastPathComponent()
-        var candidate = directory.appending(path: base, directoryHint: .notDirectory)
-        var suffix = 1
-        while FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
-            candidate = directory.appending(path: "\(base)-\(suffix)", directoryHint: .notDirectory)
-            suffix += 1
-        }
-        try FileManager.default.copyItem(at: settingsURL, to: candidate)
-        return candidate
+        try SettingsFile(url: settingsURL).write(value, replacing: current, now: now)
     }
 }
