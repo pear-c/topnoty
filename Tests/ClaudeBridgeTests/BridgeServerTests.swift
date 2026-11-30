@@ -141,6 +141,45 @@ import Testing
         #expect(seen.last == .cancelled(id: id))
     }
 
+    @Test func lineSplitAcrossWritesIsReassembled() async throws {
+        let directory = try TemporaryDirectory()
+        let incoming = Recorder<BridgeIncoming>()
+        let server = BridgeServer(socketURL: directory.socketURL) { incoming.append($0) }
+        try server.start()
+        defer { server.stop() }
+        let descriptor = try #require(UnixSocket.connect(path: directory.socketPath))
+        defer { close(descriptor) }
+        let payload = Fixture.eventPayload(.userPromptSubmit)
+        let line = HookMessage(kind: .event, id: "split", payload: payload).encodedLine()
+        let middle = line.count / 2
+        UnixSocket.writeAll(descriptor, line.prefix(middle))
+        try await Task.sleep(for: .milliseconds(100))
+        UnixSocket.writeAll(descriptor, line.dropFirst(middle).dropLast())
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(incoming.values.isEmpty)
+        UnixSocket.writeAll(descriptor, line.suffix(1))
+        let seen = await incoming.wait { !$0.isEmpty }
+        #expect(seen == [.event(payload: payload)])
+    }
+
+    @Test func twoLinesInOneWriteAreDeliveredSeparately() async throws {
+        let directory = try TemporaryDirectory()
+        let incoming = Recorder<BridgeIncoming>()
+        let server = BridgeServer(socketURL: directory.socketURL) { incoming.append($0) }
+        try server.start()
+        defer { server.stop() }
+        let descriptor = try #require(UnixSocket.connect(path: directory.socketPath))
+        defer { close(descriptor) }
+        let first = Fixture.eventPayload(.userPromptSubmit)
+        let second = Fixture.eventPayload(.stop)
+        let both =
+            HookMessage(kind: .event, id: "one", payload: first).encodedLine()
+            + HookMessage(kind: .event, id: "two", payload: second).encodedLine()
+        UnixSocket.writeAll(descriptor, both)
+        let seen = await incoming.wait { $0.count >= 2 }
+        #expect(seen == [.event(payload: first), .event(payload: second)])
+    }
+
     @Test func eventIsDelivered() async throws {
         let directory = try TemporaryDirectory()
         let incoming = Recorder<BridgeIncoming>()
