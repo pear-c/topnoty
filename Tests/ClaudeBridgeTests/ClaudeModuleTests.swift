@@ -9,6 +9,7 @@ import TopNotyCore
 @Suite struct ClaudeModuleTests {
     let defaults: UserDefaults
     let settings: TopNotySettings
+    let clock = TestClock()
 
     init() {
         defaults = UserDefaults(suiteName: "topnoty-claude-tests-\(UUID().uuidString)")!
@@ -28,13 +29,62 @@ import TopNotyCore
     }
 
     @Test func decisionShowsThenClears() async {
-        let module = ClaudeModule(settings: settings)
+        let module = ClaudeModule(settings: settings, clock: clock.read)
         module.receive(.permission(id: "a", payload: Fixture.permissionPayload()))
-        module.decideCurrent(.deny)
+        clock.advance(by: ClaudeModule.armDelay)
+        module.decide(id: "a", .deny)
         #expect(module.approvals.lastDecision?.decision == .deny)
         #expect(module.liveActivity == nil)
         try? await Task.sleep(for: .seconds(ApprovalQueue.decisionDisplay + 0.3))
         #expect(module.approvals.lastDecision == nil)
+    }
+
+    @Test func clickRightAfterRequestAppearsIsIgnored() {
+        let module = ClaudeModule(settings: settings, clock: clock.read)
+        module.receive(.permission(id: "a", payload: Fixture.permissionPayload()))
+        clock.advance(by: ClaudeModule.armDelay - 0.1)
+        module.decide(id: "a", .allow)
+        #expect(module.approvals.current?.id == "a")
+        #expect(module.approvals.lastDecision == nil)
+        clock.advance(by: 0.1)
+        module.decide(id: "a", .allow)
+        #expect(module.approvals.lastDecision?.request.id == "a")
+    }
+
+    @Test func nextRequestIsRearmedAfterDecisionDisplay() async {
+        let module = ClaudeModule(settings: settings, clock: clock.read)
+        module.receive(.permission(id: "a", payload: Fixture.permissionPayload()))
+        module.receive(.permission(id: "b", payload: Fixture.permissionPayload()))
+        clock.advance(by: 1)
+        module.decide(id: "a", .allow)
+        clock.advance(by: ApprovalQueue.decisionDisplay)
+        try? await Task.sleep(for: .seconds(ApprovalQueue.decisionDisplay + 0.2))
+        #expect(module.approvals.lastDecision == nil)
+        module.decide(id: "b", .allow)
+        #expect(module.approvals.current?.id == "b")
+        clock.advance(by: ClaudeModule.armDelay)
+        module.decide(id: "b", .allow)
+        #expect(module.approvals.count == 0)
+    }
+
+    @Test func staleIDNeverDecidesTheNextRequest() {
+        let module = ClaudeModule(settings: settings, clock: clock.read)
+        module.receive(.permission(id: "a", payload: Fixture.permissionPayload()))
+        module.receive(.permission(id: "b", payload: Fixture.permissionPayload(tool: "Edit")))
+        clock.advance(by: 1)
+        module.receive(.cancelled(id: "a"))
+        clock.advance(by: 1)
+        module.decide(id: "a", .allow)
+        #expect(module.approvals.pending.map(\.id) == ["b"])
+        #expect(module.approvals.lastDecision == nil)
+    }
+
+    @Test func armedRequestIDFollowsTheDelay() async {
+        let module = ClaudeModule(settings: settings)
+        module.receive(.permission(id: "a", payload: Fixture.permissionPayload()))
+        #expect(module.armedRequestID == nil)
+        try? await Task.sleep(for: .seconds(ClaudeModule.armDelay + 0.2))
+        #expect(module.armedRequestID == "a")
     }
 
     @Test func cancelRemovesRequest() {
@@ -71,7 +121,9 @@ import TopNotyCore
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(module.approvals.current?.summary == "swift build -c release")
-        module.decideCurrent(.allow)
+        let id = try #require(module.approvals.current?.id)
+        try await Task.sleep(for: .seconds(ClaudeModule.armDelay + 0.1))
+        module.decide(id: id, .allow)
         #expect(await run.value == PermissionOutput.render(.allow))
     }
 }

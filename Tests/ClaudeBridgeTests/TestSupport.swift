@@ -158,3 +158,23 @@ enum Fixture {
         )!
     }
 }
+
+/// Manually advanced clock for `ClaudeModule`.
+final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+
+    var read: @Sendable () -> Date { { [self] in current } }
+
+    var current: Date {
+        lock.lock()
+        defer { lock.unlock() }
+        return now
+    }
+
+    func advance(by seconds: TimeInterval) {
+        lock.lock()
+        now = now.addingTimeInterval(seconds)
+        lock.unlock()
+    }
+}

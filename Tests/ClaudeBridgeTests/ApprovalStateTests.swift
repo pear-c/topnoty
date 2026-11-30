@@ -61,6 +61,21 @@ import Testing
         #expect(queue.pending.map(\.id) == ["b"])
     }
 
+    @Test func allowedMemoryMatchesExactlyAndFallbackOnlyHitsPending() {
+        var queue = ApprovalQueue()
+        queue.enqueue(Fixture.request(id: "a", command: "one"))
+        queue.enqueue(Fixture.request(id: "b", command: "two"))
+        _ = queue.decide(id: "a", .allow, at: start)
+        let unrelated = Fixture.event(
+            .postToolUse, tool: "Bash", input: .object(["command": .string("three")]))
+        #expect(queue.resolveAfterToolUse(unrelated)?.id == "b")
+        queue.enqueue(Fixture.request(id: "c", command: "four"))
+        let allowedRan = Fixture.event(
+            .postToolUse, tool: "Bash", input: .object(["command": .string("one")]))
+        #expect(queue.resolveAfterToolUse(allowedRan) == nil)
+        #expect(queue.pending.map(\.id) == ["c"])
+    }
+
     @Test func postToolUseFromOtherToolOrSessionIsIgnored() {
         var queue = ApprovalQueue()
         queue.enqueue(Fixture.request(id: "a"))

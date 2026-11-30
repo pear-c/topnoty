@@ -33,7 +33,10 @@ struct ClaudePanel: View {
             if let decided = module.approvals.lastDecision {
                 DecidedView(decided: decided, accent: accent)
             } else if let request = module.approvals.current {
-                RequestView(request: request, accent: accent) { module.decideCurrent($0) }
+                RequestView(
+                    request: request, accent: accent,
+                    isArmed: module.armedRequestID == request.id
+                ) { module.decide(id: request.id, $0) }
             } else {
                 EmptyRequestView()
             }
@@ -47,6 +50,7 @@ struct ClaudePanel: View {
 private struct RequestView: View {
     let request: ApprovalRequest
     let accent: Color
+    let isArmed: Bool
     let decide: (Decision) -> Void
 
     var body: some View {
@@ -90,6 +94,7 @@ private struct RequestView: View {
                     decide(.deny)
                 }
             }
+            .disabled(!isArmed)
         }
     }
 }

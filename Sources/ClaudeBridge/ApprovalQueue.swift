@@ -64,18 +64,23 @@ public struct ApprovalQueue: Sendable, Equatable {
 
     /// A tool ran, so the request that asked for it was answered somewhere (often the terminal).
     public mutating func resolveAfterToolUse(_ event: HookEvent) -> ApprovalRequest? {
-        if let index = Self.bestMatch(for: event, in: recentlyAllowed) {
+        if let index = Self.bestMatch(for: event, in: recentlyAllowed, allowsFallback: false) {
             recentlyAllowed.remove(at: index)
             return nil
         }
-        guard let index = Self.bestMatch(for: event, in: pending) else { return nil }
+        guard let index = Self.bestMatch(for: event, in: pending, allowsFallback: true) else {
+            return nil
+        }
         return pending.remove(at: index)
     }
 
     /// PermissionRequest carries no `tool_use_id`, so matching falls back to the same tool and
     /// input in the session, then to its oldest request for that tool. The fallback can drop a
     /// parallel request early; that only returns it to the terminal prompt, never decides it.
-    static func bestMatch(for event: HookEvent, in requests: [ApprovalRequest]) -> Int? {
+    /// Allowed requests match exactly only, so a loose match never hides a pending one's event.
+    static func bestMatch(
+        for event: HookEvent, in requests: [ApprovalRequest], allowsFallback: Bool
+    ) -> Int? {
         let candidates = requests.indices.filter {
             requests[$0].sessionID == event.sessionID && requests[$0].toolName == event.toolName
         }
@@ -89,6 +94,6 @@ public struct ApprovalQueue: Sendable, Equatable {
         {
             return same
         }
-        return candidates.first
+        return allowsFallback ? candidates.first : nil
     }
 }

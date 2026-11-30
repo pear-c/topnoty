@@ -9,6 +9,9 @@ import TopNotyCore
 @Observable
 public final class ClaudeModule: NotchModule {
     static let pruneInterval = Duration.seconds(5 * 60)
+    /// Buttons stay inert this long after a request appears, so a click aimed at the previous
+    /// one cannot land on it.
+    public static let armDelay: TimeInterval = 0.4
     static let logger = Logger(subsystem: "io.github.pear-c.topnoty", category: "ClaudeBridge")
 
     public let id = ModuleID.claude
@@ -16,6 +19,8 @@ public final class ClaudeModule: NotchModule {
     public private(set) var approvals = ApprovalQueue()
     public private(set) var sessionList = SessionList()
     public private(set) var isListening = false
+    /// Drives the buttons' enabled look; `decide(id:_:)` re-checks with the clock.
+    public private(set) var armedRequestID: String?
 
     @ObservationIgnored let settings: TopNotySettings
     @ObservationIgnored private let socketURL: URL
@@ -23,6 +28,9 @@ public final class ClaudeModule: NotchModule {
     @ObservationIgnored private var server: BridgeServer?
     @ObservationIgnored private var pruneTask: Task<Void, Never>?
     @ObservationIgnored private var decisionTask: Task<Void, Never>?
+    @ObservationIgnored private var armTask: Task<Void, Never>?
+    @ObservationIgnored private var presentedRequestID: String?
+    @ObservationIgnored private var presentedSince = Date.distantPast
 
     public init(
         settings: TopNotySettings,
@@ -73,24 +81,35 @@ public final class ClaudeModule: NotchModule {
     public func stop() {
         pruneTask?.cancel()
         pruneTask = nil
+        armTask?.cancel()
+        armTask = nil
         decisionTask?.cancel()
         decisionTask = nil
         server?.stop()
         server = nil
         isListening = false
         approvals = ApprovalQueue()
+        refreshPresentation()
     }
 
-    public func decideCurrent(_ decision: Decision) {
-        guard let request = approvals.current,
-            approvals.decide(id: request.id, decision, at: clock()) != nil
-        else { return }
-        server?.reply(id: request.id, decision: decision)
+    /// Decides the request the panel showed. A stale id (answered elsewhere, or replaced by the
+    /// next request) or a click inside `armDelay` is ignored.
+    public func decide(id: String, _ decision: Decision) {
+        let now = clock()
+        guard presentedRequestID == id, now.timeIntervalSince(presentedSince) >= Self.armDelay,
+            approvals.decide(id: id, decision, at: now) != nil
+        else {
+            Self.logger.info("ignored decision for request \(id, privacy: .public)")
+            return
+        }
+        server?.reply(id: id, decision: decision)
+        refreshPresentation()
         decisionTask?.cancel()
         decisionTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(ApprovalQueue.decisionDisplay))
-            guard !Task.isCancelled else { return }
-            self?.approvals.clearDecision()
+            guard !Task.isCancelled, let self else { return }
+            self.approvals.clearDecision()
+            self.refreshPresentation()
         }
     }
 
@@ -111,6 +130,22 @@ public final class ClaudeModule: NotchModule {
             releaseAnswered(by: event)
         case .cancelled(let id):
             approvals.remove(id: id)
+        }
+        refreshPresentation()
+    }
+
+    private func refreshPresentation() {
+        let shown = approvals.lastDecision == nil ? approvals.current?.id : nil
+        guard shown != presentedRequestID else { return }
+        presentedRequestID = shown
+        presentedSince = clock()
+        armedRequestID = nil
+        armTask?.cancel()
+        guard let shown else { return }
+        armTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.armDelay))
+            guard !Task.isCancelled, let self, self.presentedRequestID == shown else { return }
+            self.armedRequestID = shown
         }
     }
 
