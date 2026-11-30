@@ -25,7 +25,14 @@ public final class TopNotySettings {
         static let displayScope = "displayScope"
         static let enabledModules = "enabledModules"
         static let accent = "accent"
+        static let batteryAlert = "batteryAlert"
+        static let cpuAlert = "cpuAlert"
+        static let memoryAlert = "memoryAlert"
+        static let knownModules = "knownModules"
     }
+
+    /// Modules that existed before `knownModules` was stored (v0.1).
+    static let legacyModules: Set<ModuleID> = [.player, .tray, .claude]
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -44,6 +51,15 @@ public final class TopNotySettings {
     public var accent: AccentChoice {
         didSet { defaults.set(accent.rawValue, forKey: Key.accent) }
     }
+    public var batteryAlert: BatteryAlertSetting {
+        didSet { defaults.set(batteryAlert.rawValue, forKey: Key.batteryAlert) }
+    }
+    public var cpuAlert: CPUAlertSetting {
+        didSet { defaults.set(cpuAlert.rawValue, forKey: Key.cpuAlert) }
+    }
+    public var memoryAlert: MemoryAlertSetting {
+        didSet { defaults.set(memoryAlert.rawValue, forKey: Key.memoryAlert) }
+    }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -51,9 +67,36 @@ public final class TopNotySettings {
         expandTrigger =
             defaults.string(forKey: Key.expandTrigger).flatMap(ExpandTrigger.init) ?? .hover
         displayScope = defaults.string(forKey: Key.displayScope).flatMap(DisplayScope.init) ?? .all
-        enabledModules =
-            defaults.stringArray(forKey: Key.enabledModules)
-            .map { Set($0.compactMap(ModuleID.init)) } ?? Set(ModuleID.allCases)
+        enabledModules = Self.loadEnabledModules(defaults)
         accent = defaults.string(forKey: Key.accent).flatMap(AccentChoice.init) ?? .lime
+        batteryAlert =
+            (defaults.object(forKey: Key.batteryAlert) as? Int).flatMap(BatteryAlertSetting.init)
+            ?? .standard
+        cpuAlert =
+            (defaults.object(forKey: Key.cpuAlert) as? Int).flatMap(CPUAlertSetting.init)
+            ?? .standard
+        memoryAlert =
+            defaults.string(forKey: Key.memoryAlert).flatMap(MemoryAlertSetting.init) ?? .standard
+    }
+
+    /// Modules added in a later version start enabled even when an older set was stored.
+    private static func loadEnabledModules(_ defaults: UserDefaults) -> Set<ModuleID> {
+        let all = Set(ModuleID.allCases)
+        let known =
+            defaults.stringArray(forKey: Key.knownModules).map { Set($0.compactMap(ModuleID.init)) }
+            ?? legacyModules
+        defaults.set(ModuleID.allCases.map(\.rawValue), forKey: Key.knownModules)
+        guard let stored = defaults.stringArray(forKey: Key.enabledModules) else { return all }
+        let added = all.subtracting(known)
+        guard !added.isEmpty else { return Set(stored.compactMap(ModuleID.init)) }
+        let enabled = Set(stored.compactMap(ModuleID.init)).union(added)
+        defaults.set(enabled.map(\.rawValue).sorted(), forKey: Key.enabledModules)
+        return enabled
+    }
+
+    public func resetSystemAlerts() {
+        batteryAlert = .standard
+        cpuAlert = .standard
+        memoryAlert = .standard
     }
 }

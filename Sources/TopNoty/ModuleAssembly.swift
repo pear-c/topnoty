@@ -2,6 +2,7 @@ import ClaudeBridge
 import NotchShell
 import NowPlaying
 import Observation
+import SystemStats
 import TopNotyCore
 import Tray
 
@@ -71,6 +72,8 @@ final class ModuleAssembly {
             let module = ClaudeModule(settings: settings)
             claudeModule = module
             return module
+        case .system:
+            return SystemModule(settings: settings)
         }
     }
 

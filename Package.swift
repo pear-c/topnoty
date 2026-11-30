@@ -13,12 +13,13 @@ let package = Package(
         .target(name: "NotchShell", dependencies: ["TopNotyCore"]),
         .target(name: "NowPlaying", dependencies: ["TopNotyCore"]),
         .target(name: "Tray", dependencies: ["TopNotyCore"]),
+        .target(name: "SystemStats", dependencies: ["TopNotyCore"]),
         .target(name: "ClaudeProtocol"),
         .target(name: "ClaudeBridge", dependencies: ["TopNotyCore", "ClaudeProtocol"]),
         .executableTarget(name: "topnoty-hook", dependencies: ["ClaudeProtocol"]),
         .executableTarget(
             name: "TopNoty",
-            dependencies: ["NotchShell", "NowPlaying", "Tray", "ClaudeBridge"]
+            dependencies: ["NotchShell", "NowPlaying", "Tray", "ClaudeBridge", "SystemStats"]
         ),
         .executableTarget(name: "NotchShellDemo", dependencies: ["NotchShell"]),
 
@@ -26,6 +27,7 @@ let package = Package(
         .testTarget(name: "NotchShellTests", dependencies: ["NotchShell", "TopNotyCore"]),
         .testTarget(name: "NowPlayingTests", dependencies: ["NowPlaying", "TopNotyCore"]),
         .testTarget(name: "TrayTests", dependencies: ["Tray", "TopNotyCore"]),
+        .testTarget(name: "SystemStatsTests", dependencies: ["SystemStats", "TopNotyCore"]),
         .testTarget(
             name: "ClaudeBridgeTests",
             dependencies: ["ClaudeBridge", "ClaudeProtocol", "TopNotyCore"]

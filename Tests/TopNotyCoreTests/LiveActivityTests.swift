@@ -29,4 +29,15 @@ import Testing
         #expect(LiveActivity.highestPriority(in: Array(all.dropLast()))?.id == .claude)
         #expect(LiveActivity.highestPriority(in: Array(all.dropLast(2)))?.id == .player)
     }
+
+    @Test func systemAlertYieldsToEveryOtherActivity() {
+        let system = activity(.system, LiveActivityPriority.systemAlert)
+
+        #expect(LiveActivity.highestPriority(in: [system])?.id == .system)
+        #expect(
+            LiveActivity.highestPriority(in: [
+                system, activity(.player, LiveActivityPriority.nowPlaying),
+            ])?
+            .id == .player)
+    }
 }
