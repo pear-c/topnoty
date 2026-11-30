@@ -25,6 +25,7 @@ public final class ClaudeModule: NotchModule {
     private(set) var approvalCursor = SelectionCursor()
     private(set) var questionCursor = SelectionCursor()
     /// Set when the user picks a session that has only a question; approvals otherwise lead.
+    /// A new approval or the picked question leaving clears it.
     private(set) var prefersQuestion = false
 
     @ObservationIgnored let settings: TopNotySettings
@@ -202,6 +203,7 @@ public final class ClaudeModule: NotchModule {
                 return
             }
             approvals.enqueue(request)
+            prefersQuestion = false
             HookPayload.event(payload: payload).map { sessionList.apply($0, at: now) }
         case .event(let payload) where QuestionPayload.isQuestion(payload):
             receiveQuestion(payload, now: now)
@@ -226,9 +228,14 @@ public final class ClaudeModule: NotchModule {
     }
 
     private func refreshPresentation() {
+        // The picked question is gone: fall back to approvals first rather than to another one.
+        if let picked = questionCursor.selectedID,
+            !questions.cards.contains(where: { $0.id == picked })
+        {
+            prefersQuestion = false
+        }
         approvalCursor.settle(on: approvals.pending)
         questionCursor.settle(on: questions.cards)
-        if questions.count == 0 { prefersQuestion = false }
         let shown = displayedCard.approvalID
         guard shown != presentedRequestID else { return }
         presentedRequestID = shown

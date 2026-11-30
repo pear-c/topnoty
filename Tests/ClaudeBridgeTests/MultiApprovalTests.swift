@@ -99,6 +99,57 @@ import TopNotyCore
         #expect(shown(module)?.id == "a")
     }
 
+    @Test func newApprovalTakesOverPickedQuestionAndRearms() {
+        let module = ClaudeModule(settings: settings, clock: clock.read)
+        module.receive(.event(payload: Fixture.questionPayload(session: "s2")))
+        module.receive(.permission(id: "a", payload: Fixture.permissionPayload(session: "s1")))
+        module.selectSession(id: "s2")
+        guard case .question = module.displayedCard else {
+            Issue.record("expected the picked question first")
+            return
+        }
+        clock.advance(by: 1)
+        module.receive(.permission(id: "b", payload: Fixture.permissionPayload(session: "s3")))
+        #expect(shown(module)?.id == "a")
+        module.decide(id: "a", .allow)
+        #expect(module.approvals.count == 2)
+        clock.advance(by: ClaudeModule.armDelay)
+        module.decide(id: "a", .allow)
+        #expect(module.approvals.pending.map(\.id) == ["b"])
+    }
+
+    @Test func pickedQuestionLeavingReturnsToApprovals() {
+        let module = ClaudeModule(settings: settings, clock: clock.read)
+        module.receive(.permission(id: "a", payload: Fixture.permissionPayload(session: "s1")))
+        module.receive(.event(payload: Fixture.questionPayload(session: "s2")))
+        module.receive(.event(payload: Fixture.questionPayload(session: "s3")))
+        module.selectSession(id: "s2")
+        #expect(module.displayedCard.sessionID == "s2")
+        clock.advance(by: 1)
+        module.receive(.event(payload: Fixture.eventPayload(.stop, session: "s2")))
+        #expect(shown(module)?.id == "a")
+        module.decide(id: "a", .allow)
+        #expect(module.approvals.count == 1)
+    }
+
+    @Test func pickingDuringDecidedViewRearmsAndOldTimerLeavesNewDecision() async throws {
+        let module = module([("a", "s1"), ("b", "s2")])
+        clock.advance(by: 1)
+        module.decide(id: "a", .allow)
+        try await Task.sleep(for: .seconds(1.2))
+        module.selectSession(id: "s2")
+        #expect(shown(module)?.id == "b")
+        module.decide(id: "b", .deny)
+        #expect(module.approvals.count == 1)
+        clock.advance(by: ClaudeModule.armDelay)
+        module.decide(id: "b", .deny)
+        #expect(module.approvals.lastDecision?.request.id == "b")
+        try await Task.sleep(for: .seconds(1.0))
+        #expect(module.approvals.lastDecision?.request.id == "b")
+        try await Task.sleep(for: .seconds(1.3))
+        #expect(module.approvals.lastDecision == nil)
+    }
+
     @Test func vanishedSelectionMovesToSameSessionAndRearms() {
         let module = module([("a", "s1"), ("b", "s2"), ("c", "s2")])
         module.selectSession(id: "s2")
