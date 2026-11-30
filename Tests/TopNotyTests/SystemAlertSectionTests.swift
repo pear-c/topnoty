@@ -39,6 +39,6 @@ import TopNotyCore
     }
 
     @Test func settingsWindowFitsTheSystemSection() {
-        #expect(SettingsStyle.windowSize == CGSize(width: 560, height: 660))
+        #expect(SettingsStyle.windowSize == CGSize(width: 560, height: 720))
     }
 }

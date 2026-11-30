@@ -4,7 +4,7 @@ import SwiftUI
 import TopNotyCore
 
 enum SettingsStyle {
-    static let windowSize = CGSize(width: 560, height: 660)
+    static let windowSize = CGSize(width: 560, height: 720)
     static let background = Color(hex: 0x1E1E20)
     static let card = Color(hex: 0x2A2A2D)
     static let divider = Color(hex: 0x3A3A3D)
@@ -19,6 +19,7 @@ struct SettingsView: View {
     // Direct @Bindable bindings: Binding(get:set:) closures crash Swift 6.1 IRGen.
     @Bindable var hook: HookController
     @Bindable var loginItem: LoginItemController
+    @Bindable var usageLink: UsageLinkController
     let environment: AppEnvironment
     let claudeModule: () -> ClaudeModule?
 
@@ -108,6 +109,9 @@ struct SettingsView: View {
             socketWarning: settings.enabledModules.contains(.claude)
                 && claudeModule()?.isListening == false
         )
+        if settings.enabledModules.contains(.claude) {
+            UsageLinkRow(usageLink: usageLink)
+        }
     }
 
     private var versionRow: some View {
