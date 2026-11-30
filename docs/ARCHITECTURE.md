@@ -85,7 +85,7 @@ public protocol NotchModule: AnyObject, Observable {
 | 재생 중 (NowPlaying) | 100 |
 | 시스템 임계치 (SystemStats) | 50 |
 
-`TopNotySettings` 는 `UserDefaults` 를 감싼 `@Observable` 저장소다: 로그인 시 실행, 펼치는 방법(hover · click), 표시할 화면(all · builtInOnly), 켠 모듈, 강조 색.
+`TopNotySettings` 는 `UserDefaults` 를 감싼 `@Observable` 저장소다: 로그인 시 실행, 펼치는 방법(hover · click), 표시할 화면(all · builtInOnly), 켠 모듈, 강조 색, 한도 표시(statusLine 연결을 원하는지).
 
 ## NotchShell
 
@@ -199,13 +199,37 @@ hook 이 기다리는 동안 Claude Code 는 터미널 승인 창을 함께 띄�
 { "v": 1, "kind": "cancel", "id": "<uuid>" }
 ```
 
-`kind` 는 `permission` · `event` · `cancel` 이고, 응답은 `permission` 에만 `allow` · `deny` 로 간다. `cancel` 은 그 요청을 보낸 연결에서만 받는다.
+`kind` 는 `permission` · `event` · `cancel` · `status` 이고, 응답은 `permission` 에만 `allow` · `deny` 로 간다. `cancel` 은 그 요청을 보낸 연결에서만 받는다. `status` 의 `payload` 는 hook stdin 이 아니라 아래 «사용량» 의 추린 statusLine 값이다.
+
+### 사용량
+
+세션별 컨텍스트 사용률과 구독 한도(5시간 · 7일)를 Claude 패널에 보여 준다. 한도를 로컬에서 얻는 공식 경로는 [statusLine](https://code.claude.com/docs/en/statusline) 명령의 stdin 뿐이고(Pro · Max 구독, 세션 첫 응답 뒤), claude.ai 사용량 API 는 제3자 앱에 허용되지 않으며 앱은 외부 네트워크를 쓰지 않는다.
+
+| 값 | 출처 | 갱신 |
+|---|---|---|
+| 세션 컨텍스트 % | statusLine 이 연결돼 있으면 `context_window.used_percentage`. 아니면 hook payload 의 `transcript_path` 끝 1 MB 에서 마지막 main assistant 메시지의 `usage`(`input_tokens + cache_creation_input_tokens + cache_read_input_tokens`) ÷ 창 크기 | statusLine 실행 · `SessionStart` · `PostToolUse` · `Stop` |
+| 창 크기 | statusLine 의 `context_window_size`(세션별로 기억). 없으면 모델 id 로 정한다: Fable · Sonnet 5 이상 · Haiku 5.5 · Opus 4.7 이상 · `[1m]` 은 1M, 그 밖은 200K, 200K 를 넘으면 1M ([model-config](https://code.claude.com/docs/en/model-config)) | |
+| 5시간 · 7일 한도 | statusLine 의 `rate_limits.five_hour` · `seven_day` (`used_percentage` · `resets_at`). 계정 단위라 어느 세션에서 왔든 마지막 값을 쓴다 | statusLine 실행 |
+
+transcript 는 끝부분만 읽고 내용을 저장 · 로그하지 않는다. 마지막 응답 뒤에 `compact_boundary` 가 있거나 찾지 못하면 «—» 다.
+
+statusLine 연결은 설정 창 토글로만 한다. 설치기는 hook 설치기와 같은 규칙(사본 · 권한 · 끝 줄바꿈 유지)으로 `statusLine.command` 만 바꾼다.
+
+```
+켜기 전  "command": "<원래 명령>"
+켠 뒤    "command": "'…/topnoty-hook' statusline <원래 명령 base64url>"
+```
+
+- 원래 명령은 인자에 들어 있어 따로 보관할 파일이 없다. 끄면 그 인자를 풀어 원래 값을 그대로 되돌리고, 원래 statusLine 이 없었다면(인자 없음) 키를 지운다. `padding` · `refreshInterval` 같은 다른 필드와 다른 키는 그대로다.
+- `topnoty-hook statusline` 은 stdin 을 모두 읽어 원래 명령을 `/bin/sh -c` 로 같은 stdin · 환경에서 실행하고, 그 stdout 과 종료 코드를 그대로 돌려준다. SIGTERM 은 원래 명령에 넘긴다. 동시에 `StatusLine.trimmed` 로 `session_id` · `model.id` · `context_window` · `rate_limits` 만 추려 소켓으로 보낸다(연결 상한 0.2초, 응답을 기다리지 않음). 앱이 꺼져 있거나 느려도 원래 명령의 출력은 바뀌지 않는다.
+- 다른 도구가 관리하는 statusLine(예: Orca 의 `claude-statusline.sh`)도 그대로 감싼다. Orca 는 statusLine 이 자기 명령과 구조가 같을 때만 다시 쓰므로(2026-11-30 정적 분석) 감싼 동안에는 덮어쓰지 않고, 대신 자기 명령의 새 버전도 적용하지 못한다. 끄고 다시 켜면 그때 명령을 감싼다.
+- 앱은 스스로 다시 감싸지 않는다. 설정 창을 열 때 statusLine 이 우리 래퍼가 아니면(바뀌었거나 앱이 옮겨짐) «다시 연결 필요» 로 보이고, 패널 한도 블록도 «연결 풀림» 이 된다.
 
 ### 보안 불변식
 
 1. 노치에서 내리는 결정은 그 요청 하나의 allow · deny 뿐이다. `updatedPermissions` 와 `updatedInput` 을 쓰지 않는다.
 2. `tool_input` 을 로그나 파일에 남기지 않는다. 화면에는 도구 이름과 요약 한 줄만 보여 준다.
-3. hook 설치는 설정 창의 버튼으로만 한다. 설치기는 `~/.claude/settings.json` 을 고치기 전에 사본을 남기고, 자기 항목만 더하거나 뺀다.
+3. hook 설치와 statusLine 연결은 설정 창의 버튼 · 토글로만 한다. 설치기는 `~/.claude/settings.json` 을 고치기 전에 사본을 남기고, 자기 항목만 더하거나 뺀다.
 4. 테스트는 실제 `~/.claude/settings.json` 을 읽거나 쓰지 않는다. 설치기는 대상 경로를 인자로 받는다.
 
 ## TopNoty (앱)

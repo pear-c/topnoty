@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Claude 사용량</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1340px; height: 680px; box-sizing: border-box; padding: 40px; background: #3A4656; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', system-ui, sans-serif; display: flex; gap: 40px">
+
+<div style="width: 660px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 700">패널 · Claude Code · 사용량</span>
+<span style="font-size: 11px; color: #D5D9DF">세션 행 오른쪽에 컨텍스트 사용률 · 세션 열 아래 40pt 에 5시간 · 7일 한도</span>
+</div>
+
+<div style="width: 580px; height: 168px; box-sizing: border-box; background: #000000; color: #FFFFFF; display: flex; gap: 12px">
+
+<div style="width: 380px; height: 168px; box-sizing: border-box; padding: 14px; border-radius: 14px; background: #1C1C1E">
+<div style="height: 140px; display: flex; flex-direction: column; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="height: 18px; padding: 0 8px; border-radius: 9px; background: {{ accent }}; color: #111111; font-size: 11px; font-weight: 700; line-height: 18px">승인 요청</span>
+<span style="font-size: 12px; font-weight: 600">topnoty</span>
+<span style="flex: 1"></span>
+<span style="font-size: 11px; color: #8E8E93">방금</span>
+</div>
+<div style="padding: 10px 12px; border-radius: 10px; background: #000000; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; font-weight: 600; color: #8E8E93">Bash</span>
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">swift build -c release</span>
+</div>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; height: 32px; padding: 0; border: 0; border-radius: 10px; background: {{ accent }}; color: #111111; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">허용</button>
+<button style="flex: 1; height: 32px; padding: 0; border: 0; border-radius: 10px; background: #2C2C2E; color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">거부</button>
+</div>
+</div>
+</div>
+
+<div style="width: 188px; height: 168px; display: flex; flex-direction: column; gap: 8px">
+<span style="height: 16px; font-size: 11px; font-weight: 600; color: #8E8E93; line-height: 16px">세션</span>
+<sc-for list="{{ sessions }}" as="r" hint-placeholder-count="2">
+<div style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; background: #1C1C1E; display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 8px; height: 8px; box-sizing: border-box; border-radius: 4px; background: {{ r.dotFill }}; border: {{ r.dotBorder }}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.name }}</span>
+<span style="font-size: 11px; color: #A1A1A6">{{ r.status }}</span>
+</span>
+<span aria-label="{{ r.label }}" style="display: flex; align-items: center; gap: 4px">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#2C2C2E" stroke-width="2"></circle><circle cx="7" cy="7" r="5.5" fill="none" stroke="{{ r.ring }}" stroke-width="2" stroke-linecap="round" stroke-dasharray="{{ r.dash }}" transform="rotate(-90 7 7)"></circle></svg>
+<span style="width: 28px; font-size: 11px; font-weight: 600; color: {{ r.pctColor }}; text-align: right; font-variant-numeric: tabular-nums">{{ r.pct }}</span>
+</span>
+</div>
+</sc-for>
+<sc-if value="{{ limits.visible }}" hint-placeholder-val="{{ true }}">
+<div style="height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; background: #1C1C1E; display: flex; flex-direction: column; justify-content: center; gap: 4px">
+<sc-if value="{{ limits.hasData }}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{ limits.rows }}" as="w" hint-placeholder-count="2">
+<div aria-label="{{ w.label }}" style="height: 13px; display: flex; align-items: center; gap: 6px; font-size: 10px; font-variant-numeric: tabular-nums">
+<span style="width: 26px; color: #8E8E93; font-weight: 600">{{ w.name }}</span>
+<span aria-hidden="true" style="flex: 1; height: 4px; border-radius: 2px; background: #2C2C2E; overflow: hidden"><span style="display: block; width: {{ w.fill }}; height: 4px; border-radius: 2px; background: {{ w.bar }}"></span></span>
+<span style="width: 24px; text-align: right; font-weight: 700; color: {{ w.pctColor }}">{{ w.pct }}</span>
+<span style="width: 34px; text-align: right; color: #8E8E93">{{ w.reset }}</span>
+</div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ limits.hasMessage }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 11px; color: #8E8E93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ limits.message }}</span>
+</sc-if>
+</div>
+</sc-if>
+</div>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 700">한도 블록 · 상태 6종</span>
+<span style="font-size: 11px; color: #D5D9DF">188 × 40 · 설정에서 «한도 표시»를 끄면 블록이 없다 · 위 패널은 고른 상태를 보여 준다</span>
+</div>
+<sc-for list="{{ limitStates }}" as="l" hint-placeholder-count="6">
+<button onClick="{{ l.pick }}" style="display: flex; align-items: center; gap: 24px; padding: 0; border: 0; background: transparent; color: #FFFFFF; font-family: inherit; text-align: left; cursor: pointer">
+<span style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 6px; border: 1.5px solid #FFFFFF; background: {{ l.radio }}"></span>
+<span style="width: 196px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; font-weight: 700">{{ l.title }}</span>
+<span style="font-size: 11px; color: #D5D9DF">{{ l.rule }}</span>
+</span>
+<span style="width: 188px; height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; background: #000000; display: flex; flex-direction: column; justify-content: center; gap: 4px">
+<sc-for list="{{ l.rows }}" as="w" hint-placeholder-count="2">
+<span style="height: 13px; display: flex; align-items: center; gap: 6px; font-size: 10px; font-variant-numeric: tabular-nums">
+<span style="width: 26px; color: #8E8E93; font-weight: 600">{{ w.name }}</span>
+<span style="flex: 1; height: 4px; border-radius: 2px; background: #2C2C2E; overflow: hidden"><span style="display: block; width: {{ w.fill }}; height: 4px; border-radius: 2px; background: {{ w.bar }}"></span></span>
+<span style="width: 24px; text-align: right; font-weight: 700; color: {{ w.pctColor }}">{{ w.pct }}</span>
+<span style="width: 34px; text-align: right; color: #8E8E93">{{ w.reset }}</span>
+</span>
+</sc-for>
+<sc-if value="{{ l.hasMessage }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 11px; color: #8E8E93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ l.message }}</span>
+</sc-if>
+</span>
+</button>
+</sc-for>
+</div>
+
+</div>
+
+<div style="width: 560px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 700">설정 창 · 추가 항목</span>
+<span style="font-size: 11px; color: #D5D9DF">모듈 묶음의 hook 줄 아래 · Claude Code 승인을 켰을 때만 보인다 · 창 높이 660 → 720</span>
+</div>
+
+<div style="width: 560px; box-sizing: border-box; padding: 14px 20px 16px; border-radius: 10px; background: #1E1E20; font-size: 13px; display: flex; flex-direction: column; gap: 6px">
+<span style="height: 16px; font-size: 11px; font-weight: 600; color: #A1A1A6">모듈</span>
+<div style="border-radius: 10px; background: #2A2A2D">
+<div style="height: 40px; box-sizing: border-box; padding: 0 14px; border-bottom: 1px solid #3A3A3D; display: flex; align-items: center; justify-content: space-between">
+<span>Claude Code 승인</span>
+<input type="checkbox" checked="{{ true }}" style="width: 18px; height: 18px; margin: 0; accent-color: {{ accent }}">
+</div>
+<div style="height: 40px; box-sizing: border-box; padding: 0 14px; border-bottom: 1px solid #3A3A3D; display: flex; align-items: center; gap: 10px">
+<span style="flex: 1">Claude Code hook</span>
+<span style="font-size: 12px; color: #A1A1A6">설치됨 · ~/.claude/settings.json</span>
+<button style="height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: #3A3A3D; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">다시 설치</button>
+</div>
+<div style="box-sizing: border-box; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px">
+<div style="height: 26px; display: flex; align-items: center; gap: 10px">
+<span style="flex: 1; display: flex; align-items: center; gap: 8px">
+<span>한도 표시 (statusLine 연결)</span>
+<span style="height: 16px; padding: 0 6px; border-radius: 8px; background: {{ accent }}; color: #111111; font-size: 10px; font-weight: 700; line-height: 16px">새 항목</span>
+</span>
+<span style="font-size: 12px; color: {{ link.statusColor }}">{{ link.status }}</span>
+<sc-if value="{{ link.showReconnect }}" hint-placeholder-val="{{ false }}">
+<button onClick="{{ link.reconnect }}" style="height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: #3A3A3D; color: #FFFFFF; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">다시 연결</button>
+</sc-if>
+<input type="checkbox" aria-label="한도 표시" checked="{{ link.on }}" onChange="{{ link.toggle }}" style="width: 18px; height: 18px; margin: 0; accent-color: {{ accent }}">
+</div>
+<sc-if value="{{ link.showWrapped }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: #8E8E93">
+<span style="flex: none">감싼 명령</span>
+<span style="flex: 1; min-width: 0; padding: 3px 6px; border-radius: 6px; background: #1E1E20; color: #A1A1A6; font-family: ui-monospace, 'SF Mono', Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ link.wrapped }}</span>
+</div>
+</sc-if>
+<span style="font-size: 11px; line-height: 15px; color: #8E8E93">{{ link.note }}</span>
+</div>
+</div>
+
+<div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px">
+<span style="height: 16px; font-size: 11px; font-weight: 600; color: #A1A1A6">연결 상태 3종 · 눌러서 바꿔 보기</span>
+<div role="radiogroup" aria-label="연결 상태" style="height: 26px; box-sizing: border-box; padding: 2px; border: 1px solid #48484A; border-radius: 8px; background: #1E1E20; display: flex; gap: 2px">
+<sc-for list="{{ linkStates }}" as="o" hint-placeholder-count="3">
+<button role="radio" aria-checked="{{ o.selected }}" onClick="{{ o.pick }}" style="flex: 1; height: 20px; padding: 0; border: 0; border-radius: 6px; background: {{ o.bg }}; color: {{ o.fg }}; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer">{{ o.label }}</button>
+</sc-for>
+</div>
+<span style="font-size: 11px; line-height: 15px; color: #8E8E93">켜기 = settings.json 사본을 남기고 statusLine 을 topnoty-hook 으로 감싼다. 끄기 = 원래 statusLine 으로 그대로 되돌린다. 앱은 스스로 다시 감싸지 않는다.</span>
+</div>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C8E64A","options":["#C8E64A","#FF9F0A","#64D2FF","#FF8FB1"]},"highContext":{"editor":"boolean","default":false},"$preview":{"width":1340,"height":680}}'>
+const RING = 2 * Math.PI * 5.5;
+const HIGH = 80;
+const ORCA_COMMAND = 'if [ -z "${HOME-}" ]; then : ; else case "${OSTYPE-}" in … /bin/sh "${HOME-}/.orca/agent-hooks/claude-statusline.sh"; … fi';
+
+function windowRow(name, used, reset, accent) {
+  if (used == null) {
+    return { name, label: name + ' 한도 리셋됨', fill: '0%', bar: accent, pct: '—', pctColor: '#8E8E93', reset: '리셋됨' };
+  }
+  return {
+    name,
+    label: name + ' 한도 ' + used + '% 사용, ' + reset + ' 리셋',
+    fill: used + '%',
+    bar: used >= HIGH ? accent : '#A1A1A6',
+    pct: used + '%',
+    pctColor: used >= HIGH ? accent : '#FFFFFF',
+    reset,
+  };
+}
+
+const LIMIT_STATES = [
+  ['data', '연결됨 · 데이터 있음', '마지막 statusLine 값 · 80% 이상이면 강조 색', [[23, '2시간'], [41, '3일']], null],
+  ['high', '한도에 가까움', '5시간 92% · 강조 색 막대와 숫자', [[92, '38분'], [64, '3일']], null],
+  ['expired', '창이 리셋됨', 'resets_at 이 지나면 그 창만 «—» · 다음 응답에 다시 채움', [[null, ''], [41, '3일']], null],
+  ['waiting', '아직 첫 응답 전', '연결했지만 statusLine 값이 한 번도 안 옴', [], '한도 · Claude 첫 응답 뒤 표시'],
+  ['noSubscription', '구독 한도 없음', '값은 오는데 rate_limits 가 없음 (API 키 · 게이트웨이)', [], '한도 정보 없음 · Pro · Max 전용'],
+  ['reconnect', '다시 연결 필요', 'statusLine 이 바뀌어 래퍼가 빠졌음', [], '연결 풀림 · 설정에서 다시 연결'],
+];
+
+const LINK_STATES = {
+  connected: {
+    label: '연결됨', status: '연결됨', statusColor: '#A1A1A6', on: true, showReconnect: false, showWrapped: true,
+    note: '연결 중에는 Orca 같은 도구가 statusLine 을 새 버전으로 고치지 못합니다. 그 도구를 업데이트했다면 끄고 다시 켜서 최신 명령을 감싸세요.',
+  },
+  off: {
+    label: '연결 안 됨', status: '연결 안 됨', statusColor: '#8E8E93', on: false, showReconnect: false, showWrapped: false,
+    note: '켜면 Claude Code 의 statusLine 에서 5시간 · 7일 한도를 받습니다 (Pro · Max 구독). 기존 statusLine 은 그대로 함께 실행됩니다.',
+  },
+  reconnect: {
+    label: '다시 연결 필요', status: '다시 연결 필요', statusColor: null, on: true, showReconnect: true, showWrapped: false,
+    note: '다른 도구나 사용자가 statusLine 을 바꿨습니다. 다시 연결하면 지금 명령을 감쌉니다.',
+  },
+};
+
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props || {};
+    const s = this.state || {};
+    const accent = p.accent ?? '#C8E64A';
+    const limitKey = s.limit ?? 'data';
+    const linkKey = s.link ?? 'connected';
+    const context = (name, status, running, pct) => ({
+      name,
+      status,
+      dotFill: running ? accent : 'transparent',
+      dotBorder: running ? '0' : '1.5px solid #8E8E93',
+      ring: pct == null ? '#2C2C2E' : pct >= HIGH ? accent : '#A1A1A6',
+      dash: pct == null ? '0 ' + RING : (RING * pct) / 100 + ' ' + RING,
+      pct: pct == null ? '—' : pct + '%',
+      pctColor: pct != null && pct >= HIGH ? accent : '#A1A1A6',
+      label: pct == null ? '컨텍스트 사용률 알 수 없음' : '컨텍스트 ' + pct + '% 사용',
+    });
+    const limitStates = LIMIT_STATES.map(([key, title, rule, windows, message]) => ({
+      title,
+      rule,
+      radio: key === limitKey ? '#FFFFFF' : 'transparent',
+      rows: windows.map(([used, reset], i) => windowRow(i === 0 ? '5시간' : '7일', used, reset, accent)),
+      hasMessage: message != null,
+      message: message ?? '',
+      pick: () => this.setState({ limit: key }),
+    }));
+    const picked = limitStates[LIMIT_STATES.findIndex(([key]) => key === limitKey)];
+    const shownLimit = linkKey === 'off' ? null : linkKey === 'reconnect' ? limitStates[5] : picked;
+    const link = LINK_STATES[linkKey];
+    return {
+      accent,
+      sessions: [
+        context('topnoty', '승인 대기', true, p.highContext ? 86 : 42),
+        context('dotfiles', '입력 대기', false, p.highContext ? null : 7),
+      ],
+      limits: {
+        visible: shownLimit != null,
+        hasData: shownLimit != null && shownLimit.rows.length > 0,
+        rows: shownLimit ? shownLimit.rows : [],
+        hasMessage: shownLimit != null && shownLimit.hasMessage,
+        message: shownLimit ? shownLimit.message : '',
+      },
+      limitStates,
+      link: {
+        ...link,
+        statusColor: link.statusColor ?? accent,
+        wrapped: ORCA_COMMAND,
+        toggle: () => this.setState({ link: link.on ? 'off' : 'connected' }),
+        reconnect: () => this.setState({ link: 'connected' }),
+      },
+      linkStates: Object.entries(LINK_STATES).map(([key, value]) => ({
+        label: value.label,
+        selected: key === linkKey,
+        bg: key === linkKey ? '#48484A' : 'transparent',
+        fg: key === linkKey ? '#FFFFFF' : '#A1A1A6',
+        pick: () => this.setState({ link: key }),
+      })),
+    };
+  }
+}
+</script>
+</body>
+</html>

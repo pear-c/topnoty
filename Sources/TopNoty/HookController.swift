@@ -116,7 +116,7 @@ final class HookController {
         }
     }
 
-    private static func notice(_ done: String, for result: HookInstallResult) -> String {
+    static func notice(_ done: String, for result: HookInstallResult) -> String {
         switch result {
         case .unchanged:
             return "바꿀 내용이 없습니다."
@@ -128,7 +128,7 @@ final class HookController {
         }
     }
 
-    private static func describe(_ error: Error) -> String {
+    static func describe(_ error: Error) -> String {
         switch error {
         case HookSettingsError.notJSON:
             return "JSON 형식이 아닙니다. 파일은 그대로 두었습니다."

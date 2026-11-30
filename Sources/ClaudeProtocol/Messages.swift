@@ -1,7 +1,8 @@
 import Foundation
 
 public enum MessageKind: String, Sendable {
-    case permission, event, cancel
+    /// `status` carries a trimmed statusLine payload (`StatusLine.trimmed`), not hook stdin.
+    case permission, event, cancel, status
 }
 
 public enum Decision: String, Sendable {

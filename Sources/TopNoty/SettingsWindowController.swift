@@ -8,6 +8,7 @@ final class SettingsWindowController {
     private let window: NSWindow
     private let hook: HookController
     private let loginItem: LoginItemController
+    private let usageLink: UsageLinkController
 
     init(
         settings: TopNotySettings,
@@ -20,6 +21,13 @@ final class SettingsWindowController {
             appURL: environment.appURL
         )
         loginItem = LoginItemController(isBundled: environment.isBundled, settings: settings)
+        usageLink = UsageLinkController(
+            settings: settings,
+            settingsURL: environment.claudeSettingsURL,
+            executableURL: environment.hookExecutableURL,
+            appURL: environment.appURL,
+            reportBroken: { claudeModule()?.isUsageLinkBroken = $0 }
+        )
         window = NSWindow(
             contentRect: CGRect(origin: .zero, size: SettingsStyle.windowSize),
             styleMask: [.titled, .closable, .fullSizeContentView],
@@ -36,6 +44,7 @@ final class SettingsWindowController {
                 settings: settings,
                 hook: hook,
                 loginItem: loginItem,
+                usageLink: usageLink,
                 environment: environment,
                 claudeModule: claudeModule
             )
@@ -50,6 +59,7 @@ final class SettingsWindowController {
     func show() {
         hook.refresh()
         loginItem.refresh()
+        usageLink.refresh()
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
