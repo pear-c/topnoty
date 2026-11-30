@@ -21,6 +21,8 @@ public struct HookEvent: Sendable, Equatable {
     public let toolName: String?
     public let toolUseID: String?
     public let inputFingerprint: Int?
+    /// PostToolUse adds `answers` to an AskUserQuestion input, so only `questions` still matches.
+    public let questionsFingerprint: Int?
 }
 
 enum HookPayload {
@@ -56,7 +58,8 @@ enum HookPayload {
             projectName: projectName(cwd: payload["cwd"]?.stringValue),
             toolName: payload["tool_name"]?.stringValue,
             toolUseID: payload["tool_use_id"]?.stringValue,
-            inputFingerprint: input?.hashValue
+            inputFingerprint: input?.hashValue,
+            questionsFingerprint: input?["questions"]?.hashValue
         )
     }
 

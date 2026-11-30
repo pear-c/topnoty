@@ -2,12 +2,15 @@ import Foundation
 
 enum SessionStatus: Equatable {
     case awaitingApproval
+    case awaitingAnswer
     case running
     case waitingForInput
 
-    init(session: ClaudeSession, hasPendingRequest: Bool) {
+    init(session: ClaudeSession, hasPendingRequest: Bool, hasPendingQuestion: Bool = false) {
         if hasPendingRequest {
             self = .awaitingApproval
+        } else if hasPendingQuestion {
+            self = .awaitingAnswer
         } else {
             self = session.activity == .running ? .running : .waitingForInput
         }
@@ -16,6 +19,7 @@ enum SessionStatus: Equatable {
     var label: String {
         switch self {
         case .awaitingApproval: "승인 대기"
+        case .awaitingAnswer: "답변 대기"
         case .running: "실행 중"
         case .waitingForInput: "입력 대기"
         }
