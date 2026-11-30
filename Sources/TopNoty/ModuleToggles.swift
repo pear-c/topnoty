@@ -17,12 +17,18 @@ extension TopNotySettings {
         set { setEnabled(.claude, newValue) }
     }
 
+    var isSystemEnabled: Bool {
+        get { isEnabled(.system) }
+        set { setEnabled(.system, newValue) }
+    }
+
     static func enabledKeyPath(for id: ModuleID) -> ReferenceWritableKeyPath<TopNotySettings, Bool>
     {
         switch id {
         case .player: \.isPlayerEnabled
         case .tray: \.isTrayEnabled
         case .claude: \.isClaudeEnabled
+        case .system: \.isSystemEnabled
         }
     }
 

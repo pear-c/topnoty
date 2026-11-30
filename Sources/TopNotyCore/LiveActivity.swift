@@ -30,4 +30,5 @@ public enum LiveActivityPriority {
     public static let trayDrag = 300
     public static let claudeApproval = 200
     public static let nowPlaying = 100
+    public static let systemAlert = 50
 }

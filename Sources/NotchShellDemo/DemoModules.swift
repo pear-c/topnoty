@@ -56,6 +56,14 @@ final class DemoModule: NotchModule {
                 ),
                 showsRing: true
             )
+        case .system:
+            LiveActivity(
+                id: id,
+                priority: LiveActivityPriority.systemAlert,
+                leading: DemoChip.view("cpu", accent),
+                trailing: AnyView(
+                    Text("CPU 92%").font(.system(size: 11, weight: .bold)).foregroundStyle(accent))
+            )
         }
     }
 }

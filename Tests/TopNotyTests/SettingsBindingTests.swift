@@ -20,13 +20,18 @@ import TopNotyCore
         defer { cleanUp() }
 
         settings[keyPath: TopNotySettings.enabledKeyPath(for: .tray)] = false
-        #expect(settings.enabledModules == [.player, .claude])
+        #expect(settings.enabledModules == [.player, .claude, .system])
         #expect(!settings.isTrayEnabled)
 
         settings.isClaudeEnabled = false
         settings.isTrayEnabled = true
+        settings.isSystemEnabled = false
         #expect(settings.enabledModules == [.player, .tray])
         #expect(settings.isPlayerEnabled)
+        #expect(!settings.isSystemEnabled)
+
+        settings[keyPath: TopNotySettings.enabledKeyPath(for: .system)] = true
+        #expect(settings.enabledModules == [.player, .tray, .system])
     }
 
     @Test func everyModuleHasItsOwnFlag() throws {

@@ -63,6 +63,57 @@ import Testing
 
         #expect(settings.expandTrigger == .hover)
         #expect(settings.accent == .lime)
-        #expect(settings.enabledModules == [.player])
+        #expect(settings.enabledModules == [.player, .system])
+    }
+
+    @Test func systemAlertsDefaultToStandardAndRoundTrip() throws {
+        let (defaults, suite) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settings = TopNotySettings(defaults: defaults)
+        #expect(settings.batteryAlert == .below20)
+        #expect(settings.cpuAlert == .atLeast80)
+        #expect(settings.memoryAlert == .warning)
+
+        settings.batteryAlert = .off
+        settings.cpuAlert = .atLeast90
+        settings.memoryAlert = .critical
+        let reloaded = TopNotySettings(defaults: defaults)
+
+        #expect(reloaded.batteryAlert == .off)
+        #expect(reloaded.cpuAlert == .atLeast90)
+        #expect(reloaded.memoryAlert == .critical)
+
+        reloaded.resetSystemAlerts()
+        let reset = TopNotySettings(defaults: defaults)
+        #expect(reset.batteryAlert == .below20)
+        #expect(reset.cpuAlert == .atLeast80)
+        #expect(reset.memoryAlert == .warning)
+    }
+
+    @Test func unknownAlertValuesFallBackToStandard() throws {
+        let (defaults, suite) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(15, forKey: "batteryAlert")
+        defaults.set("bogus", forKey: "cpuAlert")
+        defaults.set("bogus", forKey: "memoryAlert")
+
+        let settings = TopNotySettings(defaults: defaults)
+
+        #expect(settings.batteryAlert == .below20)
+        #expect(settings.cpuAlert == .atLeast80)
+        #expect(settings.memoryAlert == .warning)
+    }
+
+    @Test func v01ModuleSetGainsTheSystemModuleOnce() throws {
+        let (defaults, suite) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(["claude", "player"], forKey: "enabledModules")
+
+        let upgraded = TopNotySettings(defaults: defaults)
+        #expect(upgraded.enabledModules == [.player, .claude, .system])
+
+        upgraded.enabledModules = [.player, .claude]
+        #expect(TopNotySettings(defaults: defaults).enabledModules == [.player, .claude])
     }
 }

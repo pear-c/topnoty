@@ -10,7 +10,8 @@
     "PanelTray.dc.html": { "x": 660, "y": 680, "w": 580, "h": 168, "title": "패널 · 트레이", "is_interactive": true },
     "PanelClaude.dc.html": { "x": 1320, "y": 680, "w": 580, "h": 168, "title": "패널 · Claude Code", "is_interactive": true },
     "States.dc.html": { "x": 0, "y": 968, "w": 760, "h": 472, "title": "접힌 상태 5종" },
-    "Settings.dc.html": { "x": 840, "y": 968, "w": 560, "h": 472, "title": "설정 창", "is_interactive": true }
+    "Settings.dc.html": { "x": 840, "y": 968, "w": 560, "h": 472, "title": "설정 창", "is_interactive": true },
+    "PanelSystem.dc.html": { "x": 0, "y": 1560, "w": 1340, "h": 600, "title": "시스템 모듈", "is_interactive": true }
   },
   "order": [
     "Main.dc.html",
@@ -18,7 +19,8 @@
     "PanelTray.dc.html",
     "PanelClaude.dc.html",
     "States.dc.html",
-    "Settings.dc.html"
+    "Settings.dc.html",
+    "PanelSystem.dc.html"
   ],
   "notes": {
     "guide": {
