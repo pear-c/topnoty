@@ -73,4 +73,19 @@ import os
         for await event in supervisor.events() { events.append(event) }
         #expect(events == [.output(.cleared), .gaveUp])
     }
+
+    @Test func cleanExitDoesNotRestart() async {
+        let launches = OSAllocatedUnfairLock(initialState: 0)
+        let supervisor = AdapterSupervisor(
+            sleep: { _ in Issue.record("sleep must not be called") },
+            launch: { _ in
+                launches.withLock { $0 += 1 }
+                return 0
+            }
+        )
+        var events: [AdapterEvent] = []
+        for await event in supervisor.events() { events.append(event) }
+        #expect(events == [.gaveUp])
+        #expect(launches.withLock { $0 } == 1)
+    }
 }

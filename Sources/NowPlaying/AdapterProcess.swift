@@ -41,6 +41,8 @@ public struct AdapterSupervisor: Sendable {
     public typealias Launch = @Sendable (_ onLine: @Sendable (String) -> Void) async -> Int32
     public typealias Sleep = @Sendable (Duration) async throws -> Void
 
+    private static let logger = Logger(subsystem: "TopNoty", category: "NowPlaying")
+
     let launch: Launch
     let policy: RetryPolicy
     let sleep: Sleep
@@ -66,12 +68,21 @@ public struct AdapterSupervisor: Sendable {
         var failures = 0
         while !Task.isCancelled {
             let receivedData = OSAllocatedUnfairLock(initialState: false)
-            _ = await launch { line in
-                guard let output = try? AdapterLine.parse(line) else { return }
-                receivedData.withLock { $0 = true }
-                continuation.yield(.output(output))
+            let status = await launch { line in
+                // 줄 하나가 깨져도 스트림 전체를 버리지 않으려고 그 줄만 건너뛴다
+                do {
+                    guard let output = try AdapterLine.parse(line) else { return }
+                    receivedData.withLock { $0 = true }
+                    continuation.yield(.output(output))
+                } catch {
+                    Self.logger.debug("파싱 불가 줄 무시")
+                }
             }
             if Task.isCancelled { break }
+            if status == 0 {
+                continuation.yield(.gaveUp)
+                break
+            }
             failures = receivedData.withLock { $0 } ? 1 : failures + 1
             guard let delay = policy.delay(afterFailures: failures) else {
                 continuation.yield(.gaveUp)
