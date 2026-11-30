@@ -134,7 +134,7 @@ macOS 15.4 부터 `mediaremoted` 가 호출자의 entitlement 를 검사해 Medi
 - 한 줄은 `{"type":"data","diff":false,"payload":{…}}` 이다. 쓰는 필드는 `title` · `artist` · `album` · `artworkData` · `duration` · `elapsedTime` · `timestamp` · `playbackRate` · `playing` · `bundleIdentifier` 다.
 - 제어는 `send <command id>` 와 `seek <마이크로초>` 를 한 번씩 실행한다. 보낼 수 있는 명령은 payload 의 `supportedCommands` 에서 확인한다.
 - 경과 시간은 `elapsedTime + (지금 − timestamp) × playbackRate` 로 보간한다. 1초 tick 은 펼친 상태에서 재생 중일 때만 돈다.
-- 자식 프로세스가 0 이 아닌 코드로 끝나면 바로 다시 띄우지 않는다. 2초 · 8초 · 30초 간격으로 세 번까지 시도하고 그 뒤에는 «재생 정보를 가져올 수 없습니다» 상태로 둔다.
+- adapter 가 0 이 아닌 코드로 끝나면(adapter 의 fatal) 다시 띄우지 않고 «재생 정보를 가져올 수 없습니다» 상태로 둔다. 시그널로 죽었을 때만 2초 · 8초 · 30초 간격으로 세 번까지 다시 띄운다.
 - 일시정지하면 live activity 를 10초 유지한 뒤 내린다.
 
 adapter 는 고정한 커밋에서 `scripts/build-adapter.sh` 로 빌드하고 `TopNoty.app/Contents/Resources/` 에 넣는다. 고정한 커밋 SHA 는 그 스크립트에 둔다.

@@ -31,6 +31,11 @@ public struct RetryPolicy: Sendable, Equatable {
     }
 }
 
+public enum AdapterExit: Sendable, Equatable {
+    case exited(Int32)
+    case signaled(Int32)
+}
+
 public enum AdapterEvent: Sendable, Equatable {
     case output(AdapterOutput)
     case restarting(attempt: Int, delay: Duration)
@@ -38,7 +43,7 @@ public enum AdapterEvent: Sendable, Equatable {
 }
 
 public struct AdapterSupervisor: Sendable {
-    public typealias Launch = @Sendable (_ onLine: @Sendable (String) -> Void) async -> Int32
+    public typealias Launch = @Sendable (_ onLine: @Sendable (String) -> Void) async -> AdapterExit
     public typealias Sleep = @Sendable (Duration) async throws -> Void
 
     private static let logger = Logger(subsystem: "TopNoty", category: "NowPlaying")
@@ -79,7 +84,8 @@ public struct AdapterSupervisor: Sendable {
                 }
             }
             if Task.isCancelled { break }
-            if status == 0 {
+            // adapter 규칙: fatal 뒤 재호출 금지. 시그널 종료만 일시적 장애로 보고 다시 띄운다
+            guard case .signaled = status else {
                 continuation.yield(.gaveUp)
                 break
             }
@@ -106,14 +112,14 @@ public enum AdapterProcess {
 
     /// `send` · `seek` 같은 일회성 명령. 성공하면 true.
     public static func execute(paths: AdapterPaths, command: [String]) async -> Bool {
-        await run(paths: paths, command: command, onLine: { _ in }) == 0
+        await run(paths: paths, command: command, onLine: { _ in }) == .exited(0)
     }
 
     static func run(
         paths: AdapterPaths,
         command: [String],
         onLine: @Sendable (String) -> Void
-    ) async -> Int32 {
+    ) async -> AdapterExit {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: perlPath)
         process.arguments = paths.arguments(for: command)
@@ -121,21 +127,24 @@ public enum AdapterProcess {
         process.standardOutput = stdout
         process.standardError = FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
-        let (statuses, statusContinuation) = AsyncStream.makeStream(of: Int32.self)
+        let (statuses, statusContinuation) = AsyncStream.makeStream(of: AdapterExit.self)
         process.terminationHandler = { finished in
-            statusContinuation.yield(finished.terminationStatus)
+            let status = finished.terminationStatus
+            statusContinuation.yield(
+                finished.terminationReason == .uncaughtSignal ? .signaled(status) : .exited(status)
+            )
             statusContinuation.finish()
         }
         let handle = ProcessHandle(process)
         return await withTaskCancellationHandler {
-            do { try process.run() } catch { return -1 }
+            do { try process.run() } catch { return .exited(-1) }
             do {
                 for try await line in stdout.fileHandleForReading.bytes.lines { onLine(line) }
             } catch {
                 handle.terminate()
             }
             for await status in statuses { return status }
-            return -1
+            return .exited(-1)
         } onCancel: {
             handle.terminate()
         }
