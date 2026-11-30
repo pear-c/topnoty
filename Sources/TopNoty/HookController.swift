@@ -41,6 +41,12 @@ final class HookController {
         (installer.settingsURL.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath
     }
 
+    /// Alert presentation flag; dismissing the alert clears the notice.
+    var isShowingNotice: Bool {
+        get { notice != nil }
+        set { if !newValue { notice = nil } }
+    }
+
     var canInstall: Bool { blocker == nil && !isUnreadable }
     var canUninstall: Bool { status == .installed || status == .outdated }
 

@@ -19,6 +19,12 @@ final class LoginItemController {
 
     var isAvailable: Bool { isBundled }
 
+    /// Toggle target; a settable property keeps `Binding(get:set:)` closures out of the view.
+    var wantsEnabled: Bool {
+        get { isEnabled }
+        set { setEnabled(newValue) }
+    }
+
     func refresh() {
         guard isBundled else {
             isEnabled = false
