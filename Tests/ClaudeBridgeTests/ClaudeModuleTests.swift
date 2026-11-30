@@ -35,8 +35,7 @@ import TopNotyCore
         module.decide(id: "a", .deny)
         #expect(module.approvals.lastDecision?.decision == .deny)
         #expect(module.liveActivity == nil)
-        try? await Task.sleep(for: .seconds(ApprovalQueue.decisionDisplay + 0.3))
-        #expect(module.approvals.lastDecision == nil)
+        #expect(await eventually { module.approvals.lastDecision == nil })
     }
 
     @Test func clickRightAfterRequestAppearsIsIgnored() {
@@ -58,8 +57,7 @@ import TopNotyCore
         clock.advance(by: 1)
         module.decide(id: "a", .allow)
         clock.advance(by: ApprovalQueue.decisionDisplay)
-        try? await Task.sleep(for: .seconds(ApprovalQueue.decisionDisplay + 0.2))
-        #expect(module.approvals.lastDecision == nil)
+        #expect(await eventually { module.approvals.lastDecision == nil })
         module.decide(id: "b", .allow)
         #expect(module.approvals.current?.id == "b")
         clock.advance(by: ClaudeModule.armDelay)
@@ -83,8 +81,7 @@ import TopNotyCore
         let module = ClaudeModule(settings: settings)
         module.receive(.permission(id: "a", payload: Fixture.permissionPayload()))
         #expect(module.armedRequestID == nil)
-        try? await Task.sleep(for: .seconds(ClaudeModule.armDelay + 0.2))
-        #expect(module.armedRequestID == "a")
+        #expect(await eventually { module.armedRequestID == "a" })
     }
 
     @Test func cancelRemovesRequest() {

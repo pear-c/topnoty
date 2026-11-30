@@ -218,10 +218,12 @@ import Testing
         defer { close(descriptor) }
         let started = Date()
         let reply = await blocking {
-            UnixSocket.readLine(descriptor, limit: 64, deadline: Date(timeIntervalSinceNow: 3))
+            UnixSocket.readLine(
+                descriptor, limit: 64,
+                deadline: Date(timeIntervalSinceNow: TestTiming.serverHold))
         }
         #expect(reply == nil)
-        #expect(Date().timeIntervalSince(started) < 2)
+        #expect(Date().timeIntervalSince(started) < 0.2 + TestTiming.noWaitLimit)
     }
 
     @Test func waitingPermissionOutlivesFirstLineTimeout() async throws {
@@ -259,10 +261,13 @@ import Testing
         let writer = Task.detached { await blocking { UnixSocket.writeAll(descriptor, oversized) } }
         let started = Date()
         let reply = await blocking {
-            UnixSocket.readLine(descriptor, limit: 64, deadline: Date(timeIntervalSinceNow: 10))
+            UnixSocket.readLine(
+                descriptor, limit: 64,
+                deadline: Date(timeIntervalSinceNow: TestTiming.serverHold))
         }
         #expect(reply == nil)
-        #expect(Date().timeIntervalSince(started) < 8)
+        // Under the 30s first-line timeout and the read deadline: the size limit cut it off.
+        #expect(Date().timeIntervalSince(started) < TestTiming.serverHold - 1)
         #expect(await writer.value == false)
         #expect(incoming.values.isEmpty)
     }
