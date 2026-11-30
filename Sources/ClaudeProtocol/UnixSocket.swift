@@ -31,21 +31,42 @@ public enum UnixSocket {
         return descriptor
     }
 
-    /// Returns nil when nothing listens there; never retries.
-    public static func connect(path: String) -> Int32? {
+    public static let defaultConnectTimeout: TimeInterval = 1
+
+    /// Returns nil when nothing listens there, the backlog is full or the timeout passes; never
+    /// retries. Non-blocking because a blocking connect to a stalled app can wait indefinitely.
+    public static func connect(path: String, timeout: TimeInterval = defaultConnectTimeout)
+        -> Int32?
+    {
         guard var address = try? makeAddress(path: path),
             let descriptor = try? makeStreamSocket()
         else { return nil }
+        let flags = fcntl(descriptor, F_GETFL)
+        _ = fcntl(descriptor, F_SETFL, flags | O_NONBLOCK)
         let result = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
-        guard result == 0 else {
+        let connected =
+            result == 0 || (errno == EINPROGRESS && finishConnect(descriptor, timeout: timeout))
+        guard connected else {
             Darwin.close(descriptor)
             return nil
         }
+        _ = fcntl(descriptor, F_SETFL, flags)
         return descriptor
+    }
+
+    private static func finishConnect(_ descriptor: Int32, timeout: TimeInterval) -> Bool {
+        var poller = pollfd(fd: descriptor, events: Int16(POLLOUT), revents: 0)
+        guard poll(&poller, 1, Int32(timeout * 1000)) == 1 else { return false }
+        var error: Int32 = 0
+        var length = socklen_t(MemoryLayout<Int32>.size)
+        guard getsockopt(descriptor, SOL_SOCKET, SO_ERROR, &error, &length) == 0 else {
+            return false
+        }
+        return error == 0
     }
 
     /// Effective uid of the process on the other end, via `LOCAL_PEERCRED`.

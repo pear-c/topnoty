@@ -113,6 +113,26 @@ import Testing
         withExtendedLifetime((directory, server)) {}
     }
 
+    @Test func stalledServerWithFullBacklogGivesEmptyOutputFast() async throws {
+        let directory = try TemporaryDirectory()
+        let server = try FakeServer(path: directory.socketPath)
+        let path = directory.socketPath
+        let held = await blocking {
+            (0..<64).compactMap { _ in UnixSocket.connect(path: path, timeout: 0.2) }
+        }
+        defer {
+            for descriptor in held { close(descriptor) }
+        }
+        #expect(held.count < 64)
+        let client = HookClient(socketPath: path, permissionWait: 30)
+        let input = permission
+        let started = Date()
+        let output = await blocking { client.run(input: input) }
+        #expect(output.isEmpty)
+        #expect(Date().timeIntervalSince(started) < UnixSocket.defaultConnectTimeout + 0.5)
+        withExtendedLifetime((directory, server)) {}
+    }
+
     @Test func cancelPendingSendsCancelForActiveRequest() async throws {
         let directory = try TemporaryDirectory()
         let server = try FakeServer(path: directory.socketPath)

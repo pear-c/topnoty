@@ -21,8 +21,12 @@ public enum BridgeIncoming: Sendable, Equatable {
 public final class BridgeServer: @unchecked Sendable {
     static let listenBacklog: Int32 = 16
     static let readChunk = 64 * 1024
+    /// A peer that connects but sends no line in this time is dropped; a waiting permission
+    /// request has already sent its line and is never timed out here.
+    public static let defaultFirstLineTimeout: TimeInterval = 5
 
     public let socketURL: URL
+    private let firstLineTimeout: TimeInterval
     private let deliver: @Sendable (BridgeIncoming) -> Void
     private let queue = DispatchQueue(label: "io.github.pear-c.topnoty.bridge")
     private var listenSource: DispatchSourceRead?
@@ -30,8 +34,13 @@ public final class BridgeServer: @unchecked Sendable {
     private var connections: [Int32: BridgeConnection] = [:]
     private var pendingDescriptors: [String: Int32] = [:]
 
-    public init(socketURL: URL, deliver: @escaping @Sendable (BridgeIncoming) -> Void) {
+    public init(
+        socketURL: URL,
+        firstLineTimeout: TimeInterval = BridgeServer.defaultFirstLineTimeout,
+        deliver: @escaping @Sendable (BridgeIncoming) -> Void
+    ) {
         self.socketURL = socketURL
+        self.firstLineTimeout = firstLineTimeout
         self.deliver = deliver
     }
 
@@ -96,8 +105,19 @@ public final class BridgeServer: @unchecked Sendable {
             let source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
             source.setEventHandler { [weak self] in self?.readAvailable(on: descriptor) }
             source.setCancelHandler { Darwin.close(descriptor) }
-            connections[descriptor] = BridgeConnection(source: source)
+            let connection = BridgeConnection(source: source)
+            connections[descriptor] = connection
             source.resume()
+            dropIfSilent(connection, descriptor: descriptor)
+        }
+    }
+
+    private func dropIfSilent(_ connection: BridgeConnection, descriptor: Int32) {
+        queue.asyncAfter(deadline: .now() + firstLineTimeout) { [weak self, weak connection] in
+            guard let self, let connection, self.connections[descriptor] === connection,
+                !connection.hasReceivedLine
+            else { return }
+            self.closeConnection(descriptor, notify: false)
         }
     }
 
@@ -156,19 +176,28 @@ public final class BridgeServer: @unchecked Sendable {
     }
 }
 
-final class BridgeConnection {
+/// Touched only on `BridgeServer.queue`, which is what makes the unchecked conformance safe.
+final class BridgeConnection: @unchecked Sendable {
     let source: DispatchSourceRead
     var buffer: [UInt8] = []
     var requestID: String?
+    var hasReceivedLine = false
+    /// Bytes already searched for a newline, so large messages are scanned once.
+    private var scannedCount = 0
 
     init(source: DispatchSourceRead) {
         self.source = source
     }
 
     func takeLine() -> [UInt8]? {
-        guard let newline = buffer.firstIndex(of: UInt8(ascii: "\n")) else { return nil }
+        guard let newline = buffer[scannedCount...].firstIndex(of: UInt8(ascii: "\n")) else {
+            scannedCount = buffer.count
+            return nil
+        }
         let line = Array(buffer[...newline])
         buffer.removeSubrange(...newline)
+        scannedCount = 0
+        hasReceivedLine = true
         return line
     }
 }

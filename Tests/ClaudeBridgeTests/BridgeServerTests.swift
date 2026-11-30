@@ -170,6 +170,76 @@ import Testing
         #expect(incoming.values.isEmpty)
     }
 
+    @Test func silentConnectionIsDropped() async throws {
+        let directory = try TemporaryDirectory()
+        let server = BridgeServer(socketURL: directory.socketURL, firstLineTimeout: 0.2) { _ in }
+        try server.start()
+        defer { server.stop() }
+        let descriptor = try #require(UnixSocket.connect(path: directory.socketPath))
+        defer { close(descriptor) }
+        let started = Date()
+        let reply = await blocking {
+            UnixSocket.readLine(descriptor, limit: 64, deadline: Date(timeIntervalSinceNow: 3))
+        }
+        #expect(reply == nil)
+        #expect(Date().timeIntervalSince(started) < 2)
+    }
+
+    @Test func waitingPermissionOutlivesFirstLineTimeout() async throws {
+        let directory = try TemporaryDirectory()
+        let incoming = Recorder<BridgeIncoming>()
+        let server = BridgeServer(socketURL: directory.socketURL, firstLineTimeout: 0.2) {
+            incoming.append($0)
+        }
+        try server.start()
+        defer { server.stop() }
+        let client = HookClient(socketPath: directory.socketPath, permissionWait: 5)
+        let input = Fixture.data(Fixture.permissionPayload())
+        let run = Task.detached { await blocking { client.run(input: input) } }
+        let seen = await incoming.wait { !$0.isEmpty }
+        guard case .permission(let id, _) = try #require(seen.first) else { return }
+        try await Task.sleep(for: .seconds(0.6))
+        #expect(incoming.values.count == 1)
+        server.reply(id: id, decision: .allow)
+        #expect(await run.value == PermissionOutput.render(.allow))
+    }
+
+    @Test func oversizedLineDropsConnection() async throws {
+        let directory = try TemporaryDirectory()
+        let incoming = Recorder<BridgeIncoming>()
+        let server = BridgeServer(socketURL: directory.socketURL, firstLineTimeout: 30) {
+            incoming.append($0)
+        }
+        try server.start()
+        defer { server.stop() }
+        let descriptor = try #require(UnixSocket.connect(path: directory.socketPath))
+        defer { close(descriptor) }
+        UnixSocket.setSendTimeout(descriptor, seconds: 5)
+        let oversized = Data(
+            repeating: UInt8(ascii: "a"), count: ClaudeProtocol.maximumMessageBytes + 1024 * 1024)
+        let writer = Task.detached { await blocking { UnixSocket.writeAll(descriptor, oversized) } }
+        let started = Date()
+        let reply = await blocking {
+            UnixSocket.readLine(descriptor, limit: 64, deadline: Date(timeIntervalSinceNow: 10))
+        }
+        #expect(reply == nil)
+        #expect(Date().timeIntervalSince(started) < 8)
+        #expect(await writer.value == false)
+        #expect(incoming.values.isEmpty)
+    }
+
+    @Test func socketPathTooLongIsRejected() {
+        let longPath = "/tmp/" + String(repeating: "x", count: 200) + "/bridge.sock"
+        #expect(throws: UnixSocketError.pathTooLong) { try UnixSocket.makeAddress(path: longPath) }
+        #expect(UnixSocket.connect(path: longPath) == nil)
+        let directory = NSTemporaryDirectory() + String(repeating: "y", count: 120)
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        let server = BridgeServer(socketURL: URL(fileURLWithPath: directory + "/bridge.sock")) {
+            _ in
+        }
+        #expect(throws: UnixSocketError.pathTooLong) { try server.start() }
+    }
+
     private func mode(of path: String) -> mode_t {
         var info = stat()
         lstat(path, &info)
