@@ -4,7 +4,7 @@ import SwiftUI
 import TopNotyCore
 
 enum SettingsStyle {
-    static let windowSize = CGSize(width: 560, height: 472)
+    static let windowSize = CGSize(width: 560, height: 660)
     static let background = Color(hex: 0x1E1E20)
     static let card = Color(hex: 0x2A2A2D)
     static let divider = Color(hex: 0x3A3A3D)
@@ -31,6 +31,9 @@ struct SettingsView: View {
             VStack(spacing: 14) {
                 SettingsSection(title: "일반") { generalRows }
                 SettingsSection(title: "모듈") { moduleRows }
+                if settings.enabledModules.contains(.system) {
+                    SystemAlertSection(settings: settings)
+                }
                 versionRow
             }
             .padding(.top, 14)
@@ -127,6 +130,7 @@ struct SettingsView: View {
 
     private static let moduleLabels: [(id: ModuleID, label: String)] = [
         (.player, "재생 정보"), (.tray, "파일 트레이"), (.claude, "Claude Code 승인"),
+        (.system, "시스템 상태"),
     ]
 
     private func moduleBinding(_ id: ModuleID) -> Binding<Bool> {
