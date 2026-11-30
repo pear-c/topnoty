@@ -152,10 +152,14 @@ struct HookRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             SecondaryText(statusText)
                 .help(hook.settingsPath)
-            SettingsButton(title: hook.status == .notInstalled ? "설치" : "다시 설치") {
-                hook.install()
+            if hook.blocker == .quarantined {
+                SettingsButton(title: "해제 방법") { hook.explainQuarantine() }
+            } else {
+                SettingsButton(title: hook.status == .notInstalled ? "설치" : "다시 설치") {
+                    hook.install()
+                }
+                .disabled(!hook.canInstall)
             }
-            .disabled(!hook.canInstall)
             if hook.canUninstall {
                 SettingsButton(title: "제거") { hook.uninstall() }
             }
@@ -163,15 +167,25 @@ struct HookRow: View {
     }
 
     private var statusText: String {
-        let base: String
-        switch hook.status {
-        case .installed: base = "설치됨 · \(hook.settingsPath)"
-        case .outdated: base = "다시 설치 필요 · \(hook.settingsPath)"
-        case .notInstalled: base = "설치 안 됨"
-        case .missingExecutable: base = "topnoty-hook 을 찾을 수 없습니다"
-        case .quarantined: base = "격리 속성 해제 필요"
-        case .unreadable(let reason): base = reason
-        }
+        let parts = [blockerText, installText].compactMap { $0 }
+        let base = parts.joined(separator: " · ")
         return socketWarning ? "\(base) · 소켓을 열지 못함" : base
+    }
+
+    private var blockerText: String? {
+        switch hook.blocker {
+        case .missingExecutable: "topnoty-hook 을 찾을 수 없습니다"
+        case .quarantined: "격리 속성 해제 필요"
+        case nil: nil
+        }
+    }
+
+    private var installText: String {
+        switch hook.status {
+        case .installed: "설치됨 · \(hook.settingsPath)"
+        case .outdated: "다시 설치 필요 · \(hook.settingsPath)"
+        case .notInstalled: "설치 안 됨"
+        case .unreadable(let reason): reason
+        }
     }
 }

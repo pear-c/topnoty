@@ -6,16 +6,22 @@ import Observation
 @MainActor
 @Observable
 final class HookController {
+    /// What the settings file says, read even when installing is blocked.
     enum Status: Equatable {
         case notInstalled
         case installed
         case outdated
-        case missingExecutable
-        case quarantined
         case unreadable(String)
     }
 
+    /// Why installing is refused; removing only edits settings, so it is never blocked.
+    enum Blocker: Equatable {
+        case missingExecutable
+        case quarantined
+    }
+
     private(set) var status: Status = .notInstalled
+    private(set) var blocker: Blocker?
     var notice: String?
     @ObservationIgnored private let installer: HookInstaller
     @ObservationIgnored private let executableURL: URL
@@ -35,7 +41,7 @@ final class HookController {
         (installer.settingsURL.path(percentEncoded: false) as NSString).abbreviatingWithTildeInPath
     }
 
-    var canInstall: Bool { status != .missingExecutable && !isUnreadable }
+    var canInstall: Bool { blocker == nil && !isUnreadable }
     var canUninstall: Bool { status == .installed || status == .outdated }
 
     private var isUnreadable: Bool {
@@ -44,16 +50,7 @@ final class HookController {
     }
 
     func refresh() {
-        guard
-            FileManager.default.isExecutableFile(atPath: executableURL.path(percentEncoded: false))
-        else {
-            status = .missingExecutable
-            return
-        }
-        if quarantinedURL != nil {
-            status = .quarantined
-            return
-        }
+        blocker = currentBlocker()
         do {
             status = Self.status(from: try installer.status())
         } catch {
@@ -63,11 +60,22 @@ final class HookController {
 
     func install() {
         if quarantinedURL != nil {
-            notice = Self.quarantineNotice(appURL: appURL)
+            explainQuarantine()
             refresh()
             return
         }
         perform("설치했습니다") { try $0.install() }
+    }
+
+    func explainQuarantine() {
+        notice = Self.quarantineNotice(appURL: appURL)
+    }
+
+    private func currentBlocker() -> Blocker? {
+        guard
+            FileManager.default.isExecutableFile(atPath: executableURL.path(percentEncoded: false))
+        else { return .missingExecutable }
+        return quarantinedURL == nil ? nil : .quarantined
     }
 
     private var quarantinedURL: URL? {

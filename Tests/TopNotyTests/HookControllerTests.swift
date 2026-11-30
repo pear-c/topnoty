@@ -98,8 +98,22 @@ import Testing
 
         fixture.controller.refresh()
 
-        #expect(fixture.controller.status == .missingExecutable)
+        #expect(fixture.controller.blocker == .missingExecutable)
+        #expect(fixture.controller.status == .notInstalled)
         #expect(!fixture.controller.canInstall)
+    }
+
+    @Test func explainQuarantineShowsRemovalCommandWithoutTouchingSettings() throws {
+        let fixture = try Fixture(settings: "{}\n")
+        defer { fixture.directory.cleanUp() }
+        try setQuarantine(on: fixture.hookURL)
+        fixture.controller.refresh()
+
+        fixture.controller.explainQuarantine()
+
+        #expect(!fixture.controller.canInstall)
+        #expect(fixture.controller.notice?.contains("xattr -dr com.apple.quarantine") == true)
+        #expect(try fixture.settingsText() == "{}\n")
     }
 
     @Test func quarantinedAppIsNotInstalledAndExplainsXattr() throws {
@@ -110,11 +124,52 @@ import Testing
 
         fixture.controller.install()
 
-        #expect(fixture.controller.status == .quarantined)
+        #expect(fixture.controller.blocker == .quarantined)
+        #expect(fixture.controller.status == .notInstalled)
         #expect(try fixture.settingsText() == original)
         let notice = try #require(fixture.controller.notice)
         #expect(notice.contains("xattr -dr com.apple.quarantine"))
         #expect(notice.contains("TopNoty.app"))
         #expect(Quarantine.isQuarantined(fixture.hookURL))
+    }
+
+    // MARK: an installed hook stays removable when installing is blocked
+
+    @Test func quarantinedAppWithInstalledHookCanStillUninstall() throws {
+        let fixture = try Fixture(settings: "{}\n")
+        defer { fixture.directory.cleanUp() }
+        fixture.controller.install()
+        try setQuarantine(on: fixture.hookURL)
+
+        fixture.controller.refresh()
+
+        #expect(fixture.controller.blocker == .quarantined)
+        #expect(fixture.controller.status == .installed)
+        #expect(fixture.controller.canUninstall)
+        #expect(!fixture.controller.canInstall)
+
+        fixture.controller.uninstall()
+
+        #expect(fixture.controller.status == .notInstalled)
+        #expect(try !fixture.settingsText().contains("topnoty-hook"))
+    }
+
+    @Test func movedAppWithInstalledHookCanUninstallButNotInstall() throws {
+        let fixture = try Fixture(settings: "{}\n")
+        defer { fixture.directory.cleanUp() }
+        fixture.controller.install()
+        try FileManager.default.removeItem(at: fixture.hookURL)
+
+        fixture.controller.refresh()
+
+        #expect(fixture.controller.blocker == .missingExecutable)
+        #expect(fixture.controller.status == .installed)
+        #expect(fixture.controller.canUninstall)
+        #expect(!fixture.controller.canInstall)
+
+        fixture.controller.uninstall()
+
+        #expect(fixture.controller.status == .notInstalled)
+        #expect(try !fixture.settingsText().contains("topnoty-hook"))
     }
 }
