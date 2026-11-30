@@ -156,7 +156,10 @@ public final class ClaudeModule: NotchModule {
 
     private func receiveQuestion(_ payload: JSONValue, now: Date) {
         let id = UUID().uuidString.lowercased()
-        guard let card = QuestionPayload.card(id: id, payload: payload, now: now) else { return }
+        guard let card = QuestionPayload.card(id: id, payload: payload, now: now) else {
+            Self.logger.info("ignored question event without session or tool name")
+            return
+        }
         questions.enqueue(card)
         HookPayload.event(payload: payload).map { sessionList.apply($0, at: now) }
     }
