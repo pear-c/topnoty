@@ -13,6 +13,14 @@ public enum ClaudeProtocol {
     /// Must stay above `permissionWaitSeconds`, or Claude Code kills the hook first.
     public static let permissionHookTimeoutSeconds = 310
     public static let eventHookTimeoutSeconds = 5
+
+    /// Allowing this tool only lets Claude Code show its question; the answer is typed in the
+    /// terminal. The hook reports it and passes instead of waiting for a decision.
+    public static let questionToolName = "AskUserQuestion"
+
+    public static func isQuestionTool(_ toolName: String?) -> Bool {
+        toolName == questionToolName
+    }
 }
 
 public enum HookEventName: String, Sendable, CaseIterable {

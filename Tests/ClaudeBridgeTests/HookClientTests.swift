@@ -133,6 +133,29 @@ import Testing
         withExtendedLifetime((directory, server)) {}
     }
 
+    @Test func questionIsReportedWithoutWaiting() async throws {
+        let directory = try TemporaryDirectory()
+        let server = try FakeServer(path: directory.socketPath)
+        let received = Recorder<HookMessage>()
+        server.serveOnce { descriptor, message in
+            guard let message else { return }
+            received.append(message)
+            Thread.sleep(forTimeInterval: 1)
+            UnixSocket.writeAll(
+                descriptor, HookReply(id: message.id, decision: .allow).encodedLine())
+        }
+        let client = HookClient(socketPath: directory.socketPath, permissionWait: 30)
+        let input = Fixture.data(Fixture.questionPayload())
+        let started = Date()
+        let output = await blocking { client.run(input: input) }
+        #expect(output.isEmpty)
+        #expect(Date().timeIntervalSince(started) < 0.5)
+        let message = try #require(await received.wait { !$0.isEmpty }.first)
+        #expect(message.kind == .event)
+        #expect(message.payload == Fixture.questionPayload())
+        withExtendedLifetime((directory, server)) {}
+    }
+
     @Test func cancelPendingSendsCancelForActiveRequest() async throws {
         let directory = try TemporaryDirectory()
         let server = try FakeServer(path: directory.socketPath)
