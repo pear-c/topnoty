@@ -12,16 +12,20 @@ macOS 14 이상 · Apple Silicon / Intel 둘 다 됩니다.
 
 1. [Releases](https://github.com/pear-c/topnoty/releases) 에서 `TopNoty-x.y.z.zip` 을 받아 풉니다.
 2. `TopNoty.app` 을 `/Applications` 로 옮깁니다. (Claude Code hook 이 이 경로를 가리키니 먼저 옮기세요.)
-3. 앱을 한 번 엽니다. «확인되지 않은 개발자» 류의 경고가 뜨면 닫습니다.
-4. **시스템 설정 → 개인정보 보호 및 보안** 을 열고 아래쪽 보안 항목에서 TopNoty 옆 **그래도 열기** 를 눌러 암호나 Touch ID 로 확인합니다.
-   - macOS 14 는 Finder 에서 앱을 우클릭 → **열기** 로도 됩니다. macOS 15 부터는 위 설정 화면 방식만 됩니다.
-   - 공식 안내: [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac) · [Open an app by overriding security settings](https://support.apple.com/guide/mac-help/mh40617/mac)
+3. 터미널에서 격리 속성을 지웁니다.
 
-터미널이 편하면 격리 속성만 지워도 됩니다.
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/TopNoty.app
+   ```
 
-```sh
-xattr -dr com.apple.quarantine /Applications/TopNoty.app
-```
+   번들 안의 `topnoty-hook` 이 격리 상태면 Claude Code 가 hook 을 부를 때마다 macOS 가 차단하고 경고 창을 띄웁니다.
+4. 앱을 엽니다.
+
+대안으로 앱을 열었을 때 뜨는 경고를 닫고 **시스템 설정 → 개인정보 보호 및 보안** 아래쪽 보안 항목의 **그래도 열기** 를 눌러도 됩니다. 암호나 Touch ID 로 확인합니다.
+
+- macOS 14 는 Finder 에서 앱을 우클릭 → **열기** 로도 됩니다. macOS 15 부터는 설정 화면 방식만 됩니다.
+- 공식 안내: [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac) · [Open an app by overriding security settings](https://support.apple.com/guide/mac-help/mh40617/mac)
+- ⚠️ 이 방식만으로 hook 이 차단 없이 도는지는 확인하지 못했습니다. hook 기능을 쓸 거라면 위의 `xattr` 가 필요할 수 있습니다.
 
 ## Claude Code hook
 
