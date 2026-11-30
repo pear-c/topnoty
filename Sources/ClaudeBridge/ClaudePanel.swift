@@ -5,7 +5,7 @@ import TopNotyCore
 struct ClaudePanel: View {
     static let cardWidth: CGFloat = 380
     static let sessionsWidth: CGFloat = 188
-    static let maximumSessionRows = 3
+    static let maximumSessionRows = 2
 
     let module: ClaudeModule
 
