@@ -42,6 +42,22 @@ import Testing
         #expect(result.elapsed < 1)
     }
 
+    @Test func questionExitsZeroSilentlyWithoutWaiting() async throws {
+        let directory = try TemporaryDirectory()
+        let input = Fixture.data(Fixture.questionPayload())
+        let off = try await run(input: input, socket: directory.socketPath)
+        #expect(off.status == 0)
+        #expect(off.stdout.isEmpty)
+        #expect(off.elapsed < 1)
+        let server = try FakeServer(path: directory.socketPath)
+        server.serveOnce { _, _ in Thread.sleep(forTimeInterval: 3) }
+        let on = try await run(input: input, socket: directory.socketPath)
+        #expect(on.status == 0)
+        #expect(on.stdout.isEmpty)
+        #expect(on.elapsed < 1.5)
+        withExtendedLifetime(server) {}
+    }
+
     @Test(arguments: ["", "not json", "[]"])
     func badStdinExitsZeroSilently(_ text: String) async throws {
         let directory = try TemporaryDirectory()

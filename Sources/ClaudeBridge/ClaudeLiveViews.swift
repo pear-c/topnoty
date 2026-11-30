@@ -20,18 +20,37 @@ struct PromptChip: View {
     }
 }
 
-struct ApprovalCountPill: View {
-    let count: Int
+enum WaitingCount: Equatable {
+    case approvals(Int)
+    case questions(Int)
+
+    var text: String {
+        switch self {
+        case .approvals(let count): "승인 \(count)"
+        case .questions(let count): "질문 \(count)"
+        }
+    }
+
+    var accessibilityText: String {
+        switch self {
+        case .approvals(let count): "승인 대기 \(count)건"
+        case .questions(let count): "답변 대기 질문 \(count)건"
+        }
+    }
+}
+
+struct WaitingCountPill: View {
+    let waiting: WaitingCount
     let accent: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
-            AccentPill(text: "승인 \(count)", accent: accent)
+            AccentPill(text: waiting.text, accent: accent)
                 .opacity(reduceMotion ? 1 : BlinkCurve.opacity(at: context.date))
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("승인 대기 \(count)건")
+        .accessibilityLabel(waiting.accessibilityText)
     }
 }
 

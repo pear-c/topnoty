@@ -5,7 +5,7 @@ import TopNotyCore
 struct ClaudePanel: View {
     static let cardWidth: CGFloat = 380
     static let sessionsWidth: CGFloat = 188
-    static let maximumSessionRows = 3
+    static let maximumSessionRows = 2
 
     let module: ClaudeModule
 
@@ -18,6 +18,7 @@ struct ClaudePanel: View {
             SessionColumn(
                 sessions: Array(module.sessionList.sessions.prefix(Self.maximumSessionRows)),
                 pendingSessionIDs: Set(module.approvals.pending.map(\.sessionID)),
+                questionSessionIDs: Set(module.questions.cards.map(\.sessionID)),
                 accent: accent
             )
             .frame(
@@ -37,6 +38,10 @@ struct ClaudePanel: View {
                     request: request, accent: accent,
                     isArmed: module.armedRequestID == request.id
                 ) { module.decide(id: request.id, $0) }
+            } else if let question = module.questions.current {
+                QuestionView(card: question, accent: accent) {
+                    module.dismissQuestion(id: question.id)
+                }
             } else {
                 EmptyRequestView()
             }
@@ -163,6 +168,7 @@ private struct EmptyRequestView: View {
 private struct SessionColumn: View {
     let sessions: [ClaudeSession]
     let pendingSessionIDs: Set<String>
+    let questionSessionIDs: Set<String>
     let accent: Color
 
     var body: some View {
@@ -175,7 +181,9 @@ private struct SessionColumn: View {
                 SessionRow(
                     session: session,
                     status: SessionStatus(
-                        session: session, hasPendingRequest: pendingSessionIDs.contains(session.id)),
+                        session: session,
+                        hasPendingRequest: pendingSessionIDs.contains(session.id),
+                        hasPendingQuestion: questionSessionIDs.contains(session.id)),
                     accent: accent
                 )
             }

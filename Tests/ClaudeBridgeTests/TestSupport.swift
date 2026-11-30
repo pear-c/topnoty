@@ -134,6 +134,45 @@ enum Fixture {
         return .object(members)
     }
 
+    /// Same shape as a captured AskUserQuestion input (2026-11-30, v2.1.332), invented text.
+    static let questions = JSONValue.array([
+        .object([
+            "question": .string("Which fruit\nshould we pack?"),
+            "header": .string("Fruit"),
+            "options": .array(
+                ["Apple", "Banana", "Cherry", "Durian", "Elderberry"].map {
+                    .object(["label": .string($0), "description": .string("about \($0)")])
+                }),
+            "multiSelect": .bool(false),
+        ]),
+        .object([
+            "question": .string("Bring a hat?"),
+            "header": .string("Hat"),
+            "options": .array([.object(["label": .string("Yes"), "description": .string("y")])]),
+            "multiSelect": .bool(false),
+        ]),
+    ])
+
+    static func questionPayload(
+        session: String = "s1", input: JSONValue = .object(["questions": questions]),
+        event: HookEventName = .permissionRequest
+    ) -> JSONValue {
+        eventPayload(event, session: session, tool: "AskUserQuestion", input: input)
+    }
+
+    /// PostToolUse repeats the questions and adds the answers.
+    static func answeredQuestionPayload(session: String = "s1", toolUseID: String? = nil)
+        -> JSONValue
+    {
+        let input = JSONValue.object([
+            "questions": questions,
+            "answers": .object(["Which fruit\nshould we pack?": .string("Apple")]),
+            "annotations": .object([]),
+        ])
+        let base = questionPayload(session: session, input: input, event: .postToolUse)
+        return toolUseID.map { base.setting("tool_use_id", to: .string($0)) } ?? base
+    }
+
     static func data(_ value: JSONValue) -> Data {
         Data(value.compactText().utf8)
     }

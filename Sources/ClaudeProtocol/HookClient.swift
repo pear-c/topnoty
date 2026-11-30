@@ -48,6 +48,7 @@ public final class HookClient: @unchecked Sendable {
         guard let payload = try? JSONValue.parse(input), payload.members != nil else { return nil }
         let isPermission =
             payload["hook_event_name"]?.stringValue == HookEventName.permissionRequest.rawValue
+            && !ClaudeProtocol.isQuestionTool(payload["tool_name"]?.stringValue)
         return HookMessage(
             kind: isPermission ? .permission : .event,
             id: UUID().uuidString.lowercased(),

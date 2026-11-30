@@ -17,6 +17,7 @@ public final class ClaudeModule: NotchModule {
     public let id = ModuleID.claude
     public let title = "Claude"
     public private(set) var approvals = ApprovalQueue()
+    public private(set) var questions = QuestionQueue()
     public private(set) var sessionList = SessionList()
     public private(set) var isListening = false
     /// Drives the buttons' enabled look; `decide(id:_:)` re-checks with the clock.
@@ -42,17 +43,29 @@ public final class ClaudeModule: NotchModule {
         self.clock = clock
     }
 
-    public var hasBadge: Bool { approvals.count > 0 }
+    public var hasBadge: Bool { approvals.count > 0 || questions.count > 0 }
+
+    /// Approvals outrank questions: only an approval can be acted on from the notch.
+    var waitingCount: WaitingCount? {
+        if approvals.count > 0 { return .approvals(approvals.count) }
+        if questions.count > 0 { return .questions(questions.count) }
+        return nil
+    }
 
     public var liveActivity: LiveActivity? {
-        guard approvals.count > 0 else { return nil }
+        guard let waiting = waitingCount else { return nil }
         let accent = settings.accent.color
         return LiveActivity(
             id: .claude,
             priority: LiveActivityPriority.claudeApproval,
             leading: AnyView(PromptChip(accent: accent)),
-            trailing: AnyView(ApprovalCountPill(count: approvals.count, accent: accent))
+            trailing: AnyView(WaitingCountPill(waiting: waiting, accent: accent))
         )
+    }
+
+    /// Hides a question card from the notch; the terminal still waits for the answer.
+    public func dismissQuestion(id: String) {
+        questions.dismiss(id: id)
     }
 
     public func makePanel() -> AnyView {
@@ -89,6 +102,7 @@ public final class ClaudeModule: NotchModule {
         server = nil
         isListening = false
         approvals = ApprovalQueue()
+        questions = QuestionQueue()
         refreshPresentation()
     }
 
@@ -116,6 +130,10 @@ public final class ClaudeModule: NotchModule {
     func receive(_ incoming: BridgeIncoming) {
         let now = clock()
         switch incoming {
+        case .permission(let id, let payload) where QuestionPayload.isQuestion(payload):
+            // An older hook still waits on questions; pass at once and show the card instead.
+            server?.release(id: id)
+            receiveQuestion(payload, now: now)
         case .permission(let id, let payload):
             guard let request = HookPayload.approvalRequest(id: id, payload: payload, now: now)
             else {
@@ -124,6 +142,8 @@ public final class ClaudeModule: NotchModule {
             }
             approvals.enqueue(request)
             HookPayload.event(payload: payload).map { sessionList.apply($0, at: now) }
+        case .event(let payload) where QuestionPayload.isQuestion(payload):
+            receiveQuestion(payload, now: now)
         case .event(let payload):
             guard let event = HookPayload.event(payload: payload) else { return }
             sessionList.apply(event, at: now)
@@ -132,6 +152,16 @@ public final class ClaudeModule: NotchModule {
             approvals.remove(id: id)
         }
         refreshPresentation()
+    }
+
+    private func receiveQuestion(_ payload: JSONValue, now: Date) {
+        let id = UUID().uuidString.lowercased()
+        guard let card = QuestionPayload.card(id: id, payload: payload, now: now) else {
+            Self.logger.info("ignored question event without session or tool name")
+            return
+        }
+        questions.enqueue(card)
+        HookPayload.event(payload: payload).map { sessionList.apply($0, at: now) }
     }
 
     private func refreshPresentation() {
@@ -152,9 +182,12 @@ public final class ClaudeModule: NotchModule {
     /// Requests answered elsewhere (usually the terminal prompt) leave the notch without a reply.
     private func releaseAnswered(by event: HookEvent) {
         switch event.name {
+        case .postToolUse where ClaudeProtocol.isQuestionTool(event.toolName):
+            questions.resolveAfterToolUse(event)
         case .postToolUse:
             approvals.resolveAfterToolUse(event).map { server?.release(id: $0.id) }
         case .userPromptSubmit, .stop, .sessionEnd:
+            questions.removeAll(sessionID: event.sessionID)
             for request in approvals.removeAll(sessionID: event.sessionID) {
                 server?.release(id: request.id)
             }
