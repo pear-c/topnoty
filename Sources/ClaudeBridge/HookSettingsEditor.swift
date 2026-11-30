@@ -1,4 +1,5 @@
 import ClaudeProtocol
+import Foundation
 
 public enum HookSettingsError: Error, Equatable {
     case notJSON
@@ -9,7 +10,7 @@ public enum HookSettingsError: Error, Equatable {
 /// including member order, is left as it was.
 public enum HookSettingsEditor {
     static let hooksKey = "hooks"
-    static let marker = "topnoty-hook"
+    static let executableName = "topnoty-hook"
 
     public static func installing(into settings: JSONValue, command: String) throws -> JSONValue {
         let cleaned = try removing(from: settings)
@@ -81,8 +82,30 @@ public enum HookSettingsEditor {
         return kept.isEmpty ? nil : group.setting("hooks", to: .array(kept))
     }
 
-    private static func isTopNotyHandler(_ handler: JSONValue) -> Bool {
-        handler["type"]?.stringValue == "command"
-            && handler["command"]?.stringValue?.contains(marker) == true
+    /// Ours only when the whole command is one path whose last element is `topnoty-hook`, so a
+    /// user's `my-topnoty-hook.sh` or `topnoty-hook --flag` wrapper is never touched.
+    static func isTopNotyHandler(_ handler: JSONValue) -> Bool {
+        guard handler["type"]?.stringValue == "command",
+            let command = handler["command"]?.stringValue,
+            let path = unquotedPath(command)
+        else { return false }
+        return URL(fileURLWithPath: path).lastPathComponent == executableName
+    }
+
+    /// Reverses `shellCommand(executablePath:)`; also accepts a bare path without spaces.
+    static func unquotedPath(_ command: String) -> String? {
+        let trimmed = command.trimmingCharacters(in: .whitespaces)
+        if trimmed.count >= 2, trimmed.hasPrefix("'"), trimmed.hasSuffix("'") {
+            let inner = String(trimmed.dropFirst().dropLast())
+            let escapedQuote = "'\\''"
+            guard !inner.replacingOccurrences(of: escapedQuote, with: "").contains("'") else {
+                return nil
+            }
+            return inner.replacingOccurrences(of: escapedQuote, with: "'")
+        }
+        if trimmed.count >= 2, trimmed.hasPrefix("\""), trimmed.hasSuffix("\"") {
+            return String(trimmed.dropFirst().dropLast())
+        }
+        return trimmed.contains(where: \.isWhitespace) || trimmed.isEmpty ? nil : trimmed
     }
 }

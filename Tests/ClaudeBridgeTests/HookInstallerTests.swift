@@ -177,6 +177,38 @@ import Testing
         #expect(try backups().isEmpty)
     }
 
+    @Test func similarlyNamedUserHooksAreKept() throws {
+        let similar = [
+            "~/bin/my-topnoty-hook", "/usr/local/bin/topnoty-hook-logger.sh",
+            "'/opt/topnoty-hook' --verbose", "echo topnoty-hook",
+        ]
+        let groups = similar.map { command in
+            JSONValue.object([
+                "hooks": .array([
+                    .object(["type": .string("command"), "command": .string(command)])
+                ])
+            ])
+        }
+        let original = JSONValue.object(["hooks": .object(["Stop": .array(groups)])])
+        try Data((original.prettyText() + "\n").utf8).write(to: settingsURL)
+        try installer.install()
+        try installer.uninstall()
+        #expect(try JSONValue.parse(Data(contentsOf: settingsURL)) == original)
+    }
+
+    @Test(arguments: [
+        ("'/Applications/Top Noty.app/Contents/MacOS/topnoty-hook'", true),
+        (#"'/a/it'\''s/topnoty-hook'"#, true),
+        ("\"/a b/topnoty-hook\"", true),
+        ("/usr/local/bin/topnoty-hook", true),
+        ("/usr/local/bin/topnoty-hook2", false),
+        (#"'/a/it's/topnoty-hook'"#, false),
+    ])
+    func recognizesOnlyItsOwnExecutable(_ command: String, _ isOurs: Bool) {
+        let handler = JSONValue.object(["type": .string("command"), "command": .string(command)])
+        #expect(HookSettingsEditor.isTopNotyHandler(handler) == isOurs)
+    }
+
     @Test func quotesPathsWithQuotes() {
         #expect(HookSettingsEditor.shellCommand(executablePath: "/a b/it's") == #"'/a b/it'\''s'"#)
     }
