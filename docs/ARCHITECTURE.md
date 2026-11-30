@@ -166,8 +166,11 @@ sequenceDiagram
 
 | 이벤트 | 용도 | topnoty-hook 동작 |
 |---|---|---|
-| `PermissionRequest` | 승인 요청 | 응답을 기다린다 |
-| `SessionStart` · `UserPromptSubmit` · `Stop` · `SessionEnd` | 세션 목록(실행 중 · 입력 대기) | 보내고 바로 끝낸다 |
+| `PermissionRequest` | 승인 요청 | 응답을 최대 300초 기다린다(설정의 `timeout` 은 310). SIGTERM 을 받으면 `cancel` 을 보내고 출력 없이 끝낸다 |
+| `PostToolUse` | 터미널에서 먼저 답한 요청을 노치에서 내린다 | 보내고 바로 끝낸다 |
+| `SessionStart` · `UserPromptSubmit` · `Stop` · `SessionEnd` | 세션 목록(실행 중 · 입력 대기). `UserPromptSubmit` · `Stop` · `SessionEnd` 는 그 세션의 남은 요청을 내린다 | 보내고 바로 끝낸다 |
+
+hook 이 기다리는 동안 Claude Code 는 터미널 승인 창을 함께 띄우고, 먼저 답한 쪽이 적용된다(2026-11-30 실측, v2.1.331). 터미널에서 «Yes» 로 답하면 hook 은 신호를 받지 않으므로 `PostToolUse` 로 그 요청을 내리고, «No» 면 hook 이 SIGTERM 을 받아 `cancel` 을 보낸다. 노치에서 내린 요청은 응답 없이 연결을 닫는다(= pass).
 
 `topnoty-hook` 은 어떤 실패에도 Claude Code 를 막지 않는다. 앱이 꺼져 있거나, 소켓 연결이 실패하거나, 대기 시간이 지나면 출력 없이 종료 코드 0 으로 끝나고 Claude Code 는 평소의 승인 창을 띄운다.
 
@@ -186,7 +189,10 @@ sequenceDiagram
 ```json
 { "v": 1, "kind": "permission", "id": "<uuid>", "payload": { "…hook stdin 그대로…" } }
 { "v": 1, "id": "<uuid>", "decision": "allow" }
+{ "v": 1, "kind": "cancel", "id": "<uuid>" }
 ```
+
+`kind` 는 `permission` · `event` · `cancel` 이고, 응답은 `permission` 에만 `allow` · `deny` 로 간다. `cancel` 은 그 요청을 보낸 연결에서만 받는다.
 
 ### 보안 불변식
 
