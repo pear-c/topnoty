@@ -36,6 +36,8 @@ macOS 14 이상 · Apple Silicon / Intel 둘 다 됩니다.
 
 앱이 꺼져 있거나 응답이 없으면 hook 은 아무것도 하지 않고 Claude Code 의 평소 승인 창이 뜹니다.
 
+설정 창의 «한도 표시 (statusLine 연결)» 를 켜면 Claude 패널에 5시간 · 7일 사용 한도가 보입니다(Pro · Max 구독). 기존 statusLine 명령은 감싸서 그대로 함께 실행되고, 끄면 원래 값으로 돌아갑니다. 한도는 터미널에서 실행한 Claude Code 세션에서만 들어옵니다. 앱이나 채팅 화면에서 연 세션은 [statusLine](https://code.claude.com/docs/en/statusline) 을 실행하지 않아 한도가 비어 있습니다.
+
 ## 소스에서 빌드
 
 Command Line Tools 와 `cmake` 가 필요합니다. Xcode 는 필요 없습니다.
