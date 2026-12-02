@@ -22,7 +22,7 @@ enum LimitsBlock: Equatable {
     var message: String? {
         switch self {
         case .unlinked: "연결 풀림 · 설정에서 다시 연결"
-        case .waiting: "한도 · Claude 첫 응답 뒤 표시"
+        case .waiting: "한도 · 터미널 claude 응답 뒤 표시"
         case .noSubscription: "한도 정보 없음 · Pro · Max 전용"
         case .hidden, .windows: nil
         }
