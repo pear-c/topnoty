@@ -4,7 +4,7 @@ import SwiftUI
 import TopNotyCore
 
 enum SettingsStyle {
-    static let windowSize = CGSize(width: 560, height: 720)
+    static let windowSize = CGSize(width: 560, height: 800)
     static let background = Color(hex: 0x1E1E20)
     static let card = Color(hex: 0x2A2A2D)
     static let divider = Color(hex: 0x3A3A3D)
