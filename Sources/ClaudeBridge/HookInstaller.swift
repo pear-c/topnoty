@@ -30,10 +30,7 @@ public struct HookInstaller: Sendable {
 
     public func status() throws -> HookInstallStatus {
         guard let current = try readSettings()?.value else { return .notInstalled }
-        if HookSettingsEditor.isInstalled(in: current, command: command) {
-            let reinstalled = try HookSettingsEditor.installing(into: current, command: command)
-            return reinstalled == current ? .installed : .outdated
-        }
+        if HookSettingsEditor.isInstalled(in: current, command: command) { return .installed }
         return HookSettingsEditor.containsTopNoty(current) ? .outdated : .notInstalled
     }
 
