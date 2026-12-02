@@ -217,6 +217,71 @@ import Testing
         try Data(Self.fixture.utf8).write(to: settingsURL)
     }
 
+    @Test func otherToolsGroupsAfterOursStayInstalledAndUntouched() throws {
+        try writeFixture()
+        try installer.install()
+        try appendOrcaGroups()
+        let before = try Data(contentsOf: settingsURL)
+        #expect(try installer.status() == .installed)
+        #expect(try installer.install() == .unchanged)
+        #expect(try Data(contentsOf: settingsURL) == before)
+        #expect(try backups().count == 1)
+    }
+
+    @Test func oldPathNextToCurrentIsOutdatedAndReinstallKeepsOthers() throws {
+        try writeFixture()
+        try installer.install()
+        try appendOrcaGroups()
+        let old = HookInstaller(settingsURL: settingsURL, hookExecutablePath: "/old/topnoty-hook")
+        let settings = try JSONValue.parse(Data(contentsOf: settingsURL))
+        let stale = HookSettingsEditor.group(for: .stop, old.command)
+        let stops = try #require(settings["hooks"]?["Stop"]?.arrayValue)
+        try write(
+            settings.setting(
+                "hooks", to: settings["hooks"]!.setting("Stop", to: .array(stops + [stale]))))
+        #expect(try installer.status() == .outdated)
+        guard case .changed = try installer.install() else {
+            Issue.record("reinstall should rewrite the stale entry")
+            return
+        }
+        #expect(try installer.status() == .installed)
+        let text = try String(contentsOf: settingsURL, encoding: .utf8)
+        #expect(!text.contains("/old/topnoty-hook"))
+        #expect(text.components(separatedBy: Self.orcaCommand).count - 1 == 6)
+    }
+
+    @Test func duplicateGroupIsOutdated() throws {
+        try installer.install()
+        let settings = try JSONValue.parse(Data(contentsOf: settingsURL))
+        let stops = try #require(settings["hooks"]?["Stop"]?.arrayValue)
+        try write(
+            settings.setting(
+                "hooks", to: settings["hooks"]!.setting("Stop", to: .array(stops + stops))))
+        #expect(try installer.status() == .outdated)
+    }
+
+    static let orcaCommand = "/Users/me/.orca/bin/orca-agent-hook claude"
+
+    /// Orca adds its own group after TopNoty's in every event it shares.
+    private func appendOrcaGroups() throws {
+        let settings = try JSONValue.parse(Data(contentsOf: settingsURL))
+        var hooks = try #require(settings["hooks"])
+        for event in HookEventName.allCases {
+            let groups = hooks[event.rawValue]?.arrayValue ?? []
+            let orca = JSONValue.object([
+                "hooks": .array([
+                    .object(["type": .string("command"), "command": .string(Self.orcaCommand)])
+                ])
+            ])
+            hooks = hooks.setting(event.rawValue, to: .array(groups + [orca]))
+        }
+        try write(settings.setting("hooks", to: hooks))
+    }
+
+    private func write(_ settings: JSONValue) throws {
+        try Data((settings.prettyText() + "\n").utf8).write(to: settingsURL)
+    }
+
     private func backups() throws -> [String] {
         try FileManager.default.contentsOfDirectory(
             atPath: settingsURL.deletingLastPathComponent().path(percentEncoded: false)

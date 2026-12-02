@@ -12,7 +12,10 @@ public enum HookSettingsEditor {
     static let hooksKey = "hooks"
     static let executableName = "topnoty-hook"
 
+    /// Leaves a correct install where it is: other tools (Orca) append their groups after ours,
+    /// and moving ours to the end again would only trade places with them on every run.
     public static func installing(into settings: JSONValue, command: String) throws -> JSONValue {
+        if isInstalled(in: settings, command: command) { return settings }
         let cleaned = try removing(from: settings)
         var hooks = cleaned[hooksKey] ?? .object([])
         for event in HookEventName.allCases {
@@ -40,10 +43,24 @@ public enum HookSettingsEditor {
         return settings.setting(hooksKey, to: .object(keptEvents))
     }
 
+    /// Exactly one expected group per event, anywhere in its array, and no other TopNoty
+    /// handler (old path, old shape, duplicate) anywhere.
     public static func isInstalled(in settings: JSONValue, command: String) -> Bool {
         guard let hooks = settings[hooksKey] else { return false }
-        return HookEventName.allCases.allSatisfy { event in
-            (hooks[event.rawValue]?.arrayValue ?? []).contains(group(for: event, command))
+        let eachEventHasOne = HookEventName.allCases.allSatisfy { event in
+            let expected = group(for: event, command)
+            return (hooks[event.rawValue]?.arrayValue ?? []).filter { $0 == expected }.count == 1
+        }
+        return eachEventHasOne && topNotyHandlerCount(in: settings) == HookEventName.allCases.count
+    }
+
+    static func topNotyHandlerCount(in settings: JSONValue) -> Int {
+        let events = settings[hooksKey]?.members ?? []
+        return events.reduce(0) { total, event in
+            total
+                + (event.value.arrayValue ?? []).reduce(0) { count, group in
+                    count + (group["hooks"]?.arrayValue ?? []).filter(isTopNotyHandler).count
+                }
         }
     }
 
