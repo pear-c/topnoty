@@ -73,13 +73,16 @@ struct UsageLinkRow: View {
     private var note: String {
         switch usageLink.status {
         case .linked:
-            "연결 중에는 Orca 같은 도구가 statusLine 을 새 버전으로 고치지 못합니다. "
-                + "그 도구를 업데이트했다면 끄고 다시 켜서 최신 명령을 감싸세요."
+            "\(Self.terminalOnly) Orca 같은 도구를 업데이트했다면 끄고 다시 켜야 새 statusLine 이 적용됩니다."
         case .needsRelink:
             "다른 도구나 사용자가 statusLine 을 바꿨습니다. 다시 연결하면 지금 명령을 감쌉니다."
         case .notLinked, .unreadable:
             "켜면 Claude Code 의 statusLine 에서 5시간 · 7일 한도를 받습니다 (Pro · Max 구독). "
-                + "기존 statusLine 은 그대로 함께 실행됩니다."
+                + "\(Self.terminalOnly) 기존 statusLine 은 그대로 함께 실행됩니다."
         }
     }
+
+    /// Claude Code runs statusLine only in its terminal UI, so app and chat sessions send none.
+    static let terminalOnly =
+        "한도는 터미널에서 연 Claude Code 세션에서만 옵니다(앱 · 채팅 세션은 statusLine 을 실행하지 않음)."
 }
